@@ -14,7 +14,10 @@
       "minMagic": 0,
       "maxMagic": 0,
       "magicDefense": 0,
-      "block": 0
+      "block": 0,
+      "iconUrl": "public/icons/sword.webp",
+      "iconFrame": 88,
+      "iconSource": "4story-atlas-category"
     },
     {
       "bag": 254,
@@ -30,7 +33,10 @@
       "minMagic": 0,
       "maxMagic": 0,
       "magicDefense": 0,
-      "block": 30
+      "block": 30,
+      "iconUrl": "public/icons/shield.webp",
+      "iconFrame": 239,
+      "iconSource": "4story-atlas-category"
     },
     {
       "bag": 254,
@@ -46,7 +52,10 @@
       "minMagic": 0,
       "maxMagic": 0,
       "magicDefense": 0,
-      "block": 0
+      "block": 0,
+      "iconUrl": "public/icons/crossbow.webp",
+      "iconFrame": 136,
+      "iconSource": "4story-atlas-category"
     },
     {
       "bag": 254,
@@ -62,7 +71,10 @@
       "minMagic": 0,
       "maxMagic": 0,
       "magicDefense": 3,
-      "block": 0
+      "block": 0,
+      "iconUrl": "public/icons/helm-chain.webp",
+      "iconFrame": 527,
+      "iconSource": "4story-atlas-category"
     },
     {
       "bag": 254,
@@ -78,7 +90,10 @@
       "minMagic": 0,
       "maxMagic": 0,
       "magicDefense": 5,
-      "block": 0
+      "block": 0,
+      "iconUrl": "public/icons/cloak.svg",
+      "iconFrame": 1634,
+      "iconSource": "frontier-fallback"
     },
     {
       "bag": 254,
@@ -94,7 +109,10 @@
       "minMagic": 0,
       "maxMagic": 0,
       "magicDefense": 4,
-      "block": 0
+      "block": 0,
+      "iconUrl": "public/icons/chest-chain.webp",
+      "iconFrame": 536,
+      "iconSource": "4story-atlas-category"
     },
     {
       "bag": 254,
@@ -110,7 +128,10 @@
       "minMagic": 0,
       "maxMagic": 0,
       "magicDefense": 3,
-      "block": 0
+      "block": 0,
+      "iconUrl": "public/icons/legs-chain.webp",
+      "iconFrame": 545,
+      "iconSource": "4story-atlas-category"
     },
     {
       "bag": 254,
@@ -126,7 +147,10 @@
       "minMagic": 0,
       "maxMagic": 0,
       "magicDefense": 2,
-      "block": 0
+      "block": 0,
+      "iconUrl": "public/icons/boots-chain.webp",
+      "iconFrame": 563,
+      "iconSource": "4story-atlas-category"
     },
     {
       "bag": 254,
@@ -142,7 +166,10 @@
       "minMagic": 0,
       "maxMagic": 0,
       "magicDefense": 1,
-      "block": 0
+      "block": 0,
+      "iconUrl": "public/icons/gloves-chain.webp",
+      "iconFrame": 554,
+      "iconSource": "4story-atlas-category"
     },
     {
       "bag": 255,
@@ -158,7 +185,10 @@
       "minMagic": 0,
       "maxMagic": 0,
       "magicDefense": 0,
-      "block": 0
+      "block": 0,
+      "iconUrl": "public/icons/bolt.webp",
+      "iconFrame": 24,
+      "iconSource": "4story-atlas-category"
     },
     {
       "id": 501,
@@ -170,7 +200,10 @@
       "slot": 0,
       "bag": 255,
       "count": 1,
-      "gear": true
+      "gear": true,
+      "iconUrl": "public/icons/axe.webp",
+      "iconFrame": 93,
+      "iconSource": "4story-atlas-category"
     }
   ],
   [
@@ -188,7 +221,10 @@
       "minMagic": 0,
       "maxMagic": 0,
       "magicDefense": 0,
-      "block": 0
+      "block": 0,
+      "iconUrl": "public/icons/sword.webp",
+      "iconFrame": 88,
+      "iconSource": "4story-atlas-category"
     },
     {
       "bag": 254,
@@ -204,7 +240,10 @@
       "minMagic": 0,
       "maxMagic": 0,
       "magicDefense": 0,
-      "block": 0
+      "block": 0,
+      "iconUrl": "public/icons/dagger.webp",
+      "iconFrame": 130,
+      "iconSource": "4story-atlas-category"
     },
     {
       "bag": 254,
@@ -220,7 +259,10 @@
       "minMagic": 0,
       "maxMagic": 0,
       "magicDefense": 0,
-      "block": 0
+      "block": 0,
+      "iconUrl": "public/icons/crossbow.webp",
+      "iconFrame": 136,
+      "iconSource": "4story-atlas-category"
     },
     {
       "bag": 254,
@@ -236,7 +278,10 @@
       "minMagic": 0,
       "maxMagic": 0,
       "magicDefense": 3,
-      "block": 0
+      "block": 0,
+      "iconUrl": "public/icons/helm-leather.webp",
+      "iconFrame": 480,
+      "iconSource": "4story-atlas-category"
     },
     {
       "bag": 254,
@@ -252,7 +297,10 @@
       "minMagic": 0,
       "maxMagic": 0,
       "magicDefense": 5,
-      "block": 0
+      "block": 0,
+      "iconUrl": "public/icons/cloak.svg",
+      "iconFrame": 1634,
+      "iconSource": "frontier-fallback"
     },
     {
       "bag": 254,
@@ -268,7 +316,10 @@
       "minMagic": 0,
       "maxMagic": 0,
       "magicDefense": 4,
-      "block": 0
+      "block": 0,
+      "iconUrl": "public/icons/chest-leather.webp",
+      "iconFrame": 489,
+      "iconSource": "4story-atlas-category"
     },
     {
       "bag": 254,
@@ -284,7 +335,10 @@
       "minMagic": 0,
       "maxMagic": 0,
       "magicDefense": 4,
-      "block": 0
+      "block": 0,
+      "iconUrl": "public/icons/legs-leather.webp",
+      "iconFrame": 498,
+      "iconSource": "4story-atlas-category"
     },
     {
       "bag": 254,
@@ -300,7 +354,10 @@
       "minMagic": 0,
       "maxMagic": 0,
       "magicDefense": 2,
-      "block": 0
+      "block": 0,
+      "iconUrl": "public/icons/boots-leather.webp",
+      "iconFrame": 516,
+      "iconSource": "4story-atlas-category"
     },
     {
       "bag": 254,
@@ -316,7 +373,10 @@
       "minMagic": 0,
       "maxMagic": 0,
       "magicDefense": 1,
-      "block": 0
+      "block": 0,
+      "iconUrl": "public/icons/gloves-leather.webp",
+      "iconFrame": 507,
+      "iconSource": "4story-atlas-category"
     },
     {
       "bag": 255,
@@ -332,7 +392,10 @@
       "minMagic": 0,
       "maxMagic": 0,
       "magicDefense": 0,
-      "block": 0
+      "block": 0,
+      "iconUrl": "public/icons/bolt.webp",
+      "iconFrame": 24,
+      "iconSource": "4story-atlas-category"
     },
     {
       "bag": 255,
@@ -348,7 +411,10 @@
       "minMagic": 0,
       "maxMagic": 0,
       "magicDefense": 0,
-      "block": 0
+      "block": 0,
+      "iconUrl": "public/icons/reward.webp",
+      "iconFrame": 57,
+      "iconSource": "4story-atlas-category"
     }
   ],
   [
@@ -366,7 +432,10 @@
       "minMagic": 0,
       "maxMagic": 0,
       "magicDefense": 0,
-      "block": 0
+      "block": 0,
+      "iconUrl": "public/icons/sword.webp",
+      "iconFrame": 88,
+      "iconSource": "4story-atlas-category"
     },
     {
       "bag": 254,
@@ -382,7 +451,10 @@
       "minMagic": 0,
       "maxMagic": 0,
       "magicDefense": 0,
-      "block": 0
+      "block": 0,
+      "iconUrl": "public/icons/dagger.webp",
+      "iconFrame": 130,
+      "iconSource": "4story-atlas-category"
     },
     {
       "bag": 254,
@@ -398,7 +470,10 @@
       "minMagic": 0,
       "maxMagic": 0,
       "magicDefense": 0,
-      "block": 0
+      "block": 0,
+      "iconUrl": "public/icons/crossbow.webp",
+      "iconFrame": 136,
+      "iconSource": "4story-atlas-category"
     },
     {
       "bag": 254,
@@ -414,7 +489,10 @@
       "minMagic": 0,
       "maxMagic": 0,
       "magicDefense": 3,
-      "block": 0
+      "block": 0,
+      "iconUrl": "public/icons/helm-chain.webp",
+      "iconFrame": 527,
+      "iconSource": "4story-atlas-category"
     },
     {
       "bag": 254,
@@ -430,7 +508,10 @@
       "minMagic": 0,
       "maxMagic": 0,
       "magicDefense": 5,
-      "block": 0
+      "block": 0,
+      "iconUrl": "public/icons/cloak.svg",
+      "iconFrame": 1634,
+      "iconSource": "frontier-fallback"
     },
     {
       "bag": 254,
@@ -446,7 +527,10 @@
       "minMagic": 0,
       "maxMagic": 0,
       "magicDefense": 4,
-      "block": 0
+      "block": 0,
+      "iconUrl": "public/icons/chest-chain.webp",
+      "iconFrame": 536,
+      "iconSource": "4story-atlas-category"
     },
     {
       "bag": 254,
@@ -462,7 +546,10 @@
       "minMagic": 0,
       "maxMagic": 0,
       "magicDefense": 3,
-      "block": 0
+      "block": 0,
+      "iconUrl": "public/icons/legs-chain.webp",
+      "iconFrame": 545,
+      "iconSource": "4story-atlas-category"
     },
     {
       "bag": 254,
@@ -478,7 +565,10 @@
       "minMagic": 0,
       "maxMagic": 0,
       "magicDefense": 2,
-      "block": 0
+      "block": 0,
+      "iconUrl": "public/icons/boots-chain.webp",
+      "iconFrame": 563,
+      "iconSource": "4story-atlas-category"
     },
     {
       "bag": 254,
@@ -494,7 +584,10 @@
       "minMagic": 0,
       "maxMagic": 0,
       "magicDefense": 1,
-      "block": 0
+      "block": 0,
+      "iconUrl": "public/icons/gloves-chain.webp",
+      "iconFrame": 554,
+      "iconSource": "4story-atlas-category"
     },
     {
       "bag": 255,
@@ -510,7 +603,10 @@
       "minMagic": 0,
       "maxMagic": 0,
       "magicDefense": 0,
-      "block": 0
+      "block": 0,
+      "iconUrl": "public/icons/bolt.webp",
+      "iconFrame": 24,
+      "iconSource": "4story-atlas-category"
     },
     {
       "bag": 255,
@@ -526,7 +622,10 @@
       "minMagic": 0,
       "maxMagic": 0,
       "magicDefense": 0,
-      "block": 0
+      "block": 0,
+      "iconUrl": "public/icons/reward.webp",
+      "iconFrame": 57,
+      "iconSource": "4story-atlas-category"
     }
   ],
   [
@@ -544,7 +643,10 @@
       "minMagic": 29,
       "maxMagic": 32,
       "magicDefense": 0,
-      "block": 0
+      "block": 0,
+      "iconUrl": "public/icons/wand.webp",
+      "iconFrame": 146,
+      "iconSource": "4story-atlas-category"
     },
     {
       "bag": 254,
@@ -560,7 +662,10 @@
       "minMagic": 0,
       "maxMagic": 0,
       "magicDefense": 4,
-      "block": 0
+      "block": 0,
+      "iconUrl": "public/icons/helm-cloth.webp",
+      "iconFrame": 364,
+      "iconSource": "4story-atlas-category"
     },
     {
       "bag": 254,
@@ -576,7 +681,10 @@
       "minMagic": 0,
       "maxMagic": 0,
       "magicDefense": 7,
-      "block": 0
+      "block": 0,
+      "iconUrl": "public/icons/chest-cloth.webp",
+      "iconFrame": 373,
+      "iconSource": "4story-atlas-category"
     },
     {
       "bag": 254,
@@ -592,7 +700,10 @@
       "minMagic": 0,
       "maxMagic": 0,
       "magicDefense": 6,
-      "block": 0
+      "block": 0,
+      "iconUrl": "public/icons/legs-cloth.webp",
+      "iconFrame": 382,
+      "iconSource": "4story-atlas-category"
     },
     {
       "bag": 254,
@@ -608,7 +719,10 @@
       "minMagic": 0,
       "maxMagic": 0,
       "magicDefense": 3,
-      "block": 0
+      "block": 0,
+      "iconUrl": "public/icons/boots-cloth.webp",
+      "iconFrame": 400,
+      "iconSource": "4story-atlas-category"
     },
     {
       "bag": 254,
@@ -624,7 +738,10 @@
       "minMagic": 0,
       "maxMagic": 0,
       "magicDefense": 2,
-      "block": 0
+      "block": 0,
+      "iconUrl": "public/icons/gloves-cloth.webp",
+      "iconFrame": 391,
+      "iconSource": "4story-atlas-category"
     },
     {
       "bag": 255,
@@ -640,7 +757,10 @@
       "minMagic": 0,
       "maxMagic": 0,
       "magicDefense": 0,
-      "block": 0
+      "block": 0,
+      "iconUrl": "public/icons/reward.webp",
+      "iconFrame": 57,
+      "iconSource": "4story-atlas-category"
     },
     {
       "bag": 255,
@@ -656,7 +776,10 @@
       "minMagic": 0,
       "maxMagic": 0,
       "magicDefense": 5,
-      "block": 0
+      "block": 0,
+      "iconUrl": "public/icons/cloak.svg",
+      "iconFrame": 1634,
+      "iconSource": "frontier-fallback"
     }
   ],
   [
@@ -674,7 +797,10 @@
       "minMagic": 29,
       "maxMagic": 32,
       "magicDefense": 0,
-      "block": 0
+      "block": 0,
+      "iconUrl": "public/icons/wand.webp",
+      "iconFrame": 146,
+      "iconSource": "4story-atlas-category"
     },
     {
       "bag": 254,
@@ -690,7 +816,10 @@
       "minMagic": 0,
       "maxMagic": 0,
       "magicDefense": 4,
-      "block": 0
+      "block": 0,
+      "iconUrl": "public/icons/helm-cloth.webp",
+      "iconFrame": 364,
+      "iconSource": "4story-atlas-category"
     },
     {
       "bag": 254,
@@ -706,7 +835,10 @@
       "minMagic": 0,
       "maxMagic": 0,
       "magicDefense": 5,
-      "block": 0
+      "block": 0,
+      "iconUrl": "public/icons/cloak.svg",
+      "iconFrame": 1634,
+      "iconSource": "frontier-fallback"
     },
     {
       "bag": 254,
@@ -722,7 +854,10 @@
       "minMagic": 0,
       "maxMagic": 0,
       "magicDefense": 7,
-      "block": 0
+      "block": 0,
+      "iconUrl": "public/icons/chest-cloth.webp",
+      "iconFrame": 373,
+      "iconSource": "4story-atlas-category"
     },
     {
       "bag": 254,
@@ -738,7 +873,10 @@
       "minMagic": 0,
       "maxMagic": 0,
       "magicDefense": 6,
-      "block": 0
+      "block": 0,
+      "iconUrl": "public/icons/legs-cloth.webp",
+      "iconFrame": 382,
+      "iconSource": "4story-atlas-category"
     },
     {
       "bag": 254,
@@ -754,7 +892,10 @@
       "minMagic": 0,
       "maxMagic": 0,
       "magicDefense": 3,
-      "block": 0
+      "block": 0,
+      "iconUrl": "public/icons/boots-cloth.webp",
+      "iconFrame": 400,
+      "iconSource": "4story-atlas-category"
     },
     {
       "bag": 254,
@@ -770,7 +911,10 @@
       "minMagic": 0,
       "maxMagic": 0,
       "magicDefense": 2,
-      "block": 0
+      "block": 0,
+      "iconUrl": "public/icons/gloves-cloth.webp",
+      "iconFrame": 391,
+      "iconSource": "4story-atlas-category"
     },
     {
       "bag": 255,
@@ -786,7 +930,10 @@
       "minMagic": 0,
       "maxMagic": 0,
       "magicDefense": 0,
-      "block": 0
+      "block": 0,
+      "iconUrl": "public/icons/reward.webp",
+      "iconFrame": 57,
+      "iconSource": "4story-atlas-category"
     }
   ],
   [
@@ -804,7 +951,10 @@
       "minMagic": 29,
       "maxMagic": 32,
       "magicDefense": 0,
-      "block": 0
+      "block": 0,
+      "iconUrl": "public/icons/wand.webp",
+      "iconFrame": 146,
+      "iconSource": "4story-atlas-category"
     },
     {
       "bag": 254,
@@ -820,7 +970,10 @@
       "minMagic": 0,
       "maxMagic": 0,
       "magicDefense": 3,
-      "block": 0
+      "block": 0,
+      "iconUrl": "public/icons/helm-leather.webp",
+      "iconFrame": 480,
+      "iconSource": "4story-atlas-category"
     },
     {
       "bag": 254,
@@ -836,7 +989,10 @@
       "minMagic": 0,
       "maxMagic": 0,
       "magicDefense": 5,
-      "block": 0
+      "block": 0,
+      "iconUrl": "public/icons/cloak.svg",
+      "iconFrame": 1634,
+      "iconSource": "frontier-fallback"
     },
     {
       "bag": 254,
@@ -852,7 +1008,10 @@
       "minMagic": 0,
       "maxMagic": 0,
       "magicDefense": 4,
-      "block": 0
+      "block": 0,
+      "iconUrl": "public/icons/chest-leather.webp",
+      "iconFrame": 489,
+      "iconSource": "4story-atlas-category"
     },
     {
       "bag": 254,
@@ -868,7 +1027,10 @@
       "minMagic": 0,
       "maxMagic": 0,
       "magicDefense": 4,
-      "block": 0
+      "block": 0,
+      "iconUrl": "public/icons/legs-leather.webp",
+      "iconFrame": 498,
+      "iconSource": "4story-atlas-category"
     },
     {
       "bag": 254,
@@ -884,7 +1046,10 @@
       "minMagic": 0,
       "maxMagic": 0,
       "magicDefense": 2,
-      "block": 0
+      "block": 0,
+      "iconUrl": "public/icons/boots-leather.webp",
+      "iconFrame": 516,
+      "iconSource": "4story-atlas-category"
     },
     {
       "bag": 254,
@@ -900,7 +1065,10 @@
       "minMagic": 0,
       "maxMagic": 0,
       "magicDefense": 1,
-      "block": 0
+      "block": 0,
+      "iconUrl": "public/icons/gloves-leather.webp",
+      "iconFrame": 507,
+      "iconSource": "4story-atlas-category"
     },
     {
       "bag": 255,
@@ -916,7 +1084,10 @@
       "minMagic": 0,
       "maxMagic": 0,
       "magicDefense": 0,
-      "block": 0
+      "block": 0,
+      "iconUrl": "public/icons/reward.webp",
+      "iconFrame": 57,
+      "iconSource": "4story-atlas-category"
     }
   ]
 ]

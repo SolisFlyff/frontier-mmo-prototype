@@ -41,22 +41,27 @@ export function updateNameplates(world, camera, layer, guide, step) {
 }
 
 const grid = 1.6;
-const trailClearance = .5;
+const trailClearance = .8;
+const markerSpacing = 1.5;
 
-function surfacePoints(world, points) {
-  const result = [];
-  for (let i = 1; i < points.length; i++) {
-    const a = points[i-1], b = points[i];
-    const steps = Math.ceil(Math.hypot(b.x-a.x,b.z-a.z) / .25);
-    for (let step = i === 1 ? 0 : 1; step <= steps; step++) {
-      const t = step / steps;
-      const x = THREE.MathUtils.lerp(a.x,b.x,t), z = THREE.MathUtils.lerp(a.z,b.z,t);
-      const height = world.ground(x,z) ?? THREE.MathUtils.lerp(a.y,b.y,t);
-      result.push(new THREE.Vector3(x,height+trailClearance,z));
+function arrowSamples(points) {
+  const samples = [];
+  let remaining = markerSpacing / 2;
+  for (let i=1; i<points.length; i++) {
+    const from=points[i-1], to=points[i];
+    const length=Math.hypot(to.x-from.x,to.z-from.z);
+    if (length < 1e-6) continue;
+    for (; remaining <= length; remaining+=markerSpacing) {
+      samples.push({
+        position: from.clone().lerp(to,remaining/length),
+        heading: Math.atan2(to.x-from.x,to.z-from.z),
+      });
     }
+    remaining-=length;
   }
-  return result;
+  return samples;
 }
+
 const neighbors = [[1,0],[-1,0],[0,1],[0,-1],[1,1],[-1,1],[1,-1],[-1,-1]];
 
 function route(world, start, goal) {
@@ -118,17 +123,22 @@ export class QuestTrail {
   constructor(scene) {
     this.group=new THREE.Group();
     this.group.name='quest-trail';
-    this.line=new THREE.Line(new THREE.BufferGeometry(),new THREE.LineBasicMaterial({color:0xffdd78,transparent:true,opacity:.93,depthTest:false,depthWrite:false,toneMapped:false}));
-    const arrow=new THREE.Shape().moveTo(-.24,-.18).lineTo(0,.36).lineTo(.24,-.18).lineTo(0,-.06).lineTo(-.24,-.18);
-    const geometry=new THREE.ShapeGeometry(arrow);
-    geometry.rotateX(-Math.PI/2);
-    this.arrows=new THREE.InstancedMesh(geometry,new THREE.MeshBasicMaterial({
-      color:0xffd36e,side:THREE.DoubleSide,transparent:true,opacity:.95,depthWrite:false,depthTest:false,toneMapped:false,
-    }),256);
-    this.arrows.frustumCulled=false;
-    this.line.renderOrder=100;
-    this.arrows.renderOrder=101;
-    this.group.add(this.line,this.arrows);
+    const arrow=new THREE.Shape().moveTo(-.40,-.23).lineTo(0,.40).lineTo(.40,-.23)
+      .lineTo(.24,-.23).lineTo(0,.12).lineTo(-.24,-.23).closePath();
+    const geometry=new THREE.ExtrudeGeometry(arrow,{depth:.09,bevelEnabled:true,
+      bevelThickness:.025,bevelSize:.025,bevelSegments:1,curveSegments:1});
+    geometry.rotateX(Math.PI/2);
+    const material=new THREE.MeshBasicMaterial({color:0xffdf6a,transparent:true,opacity:.98,
+      depthTest:false,depthWrite:false,toneMapped:false});
+    const glow=new THREE.MeshBasicMaterial({color:0xffaf48,transparent:true,opacity:.25,
+      depthTest:false,depthWrite:false,toneMapped:false,blending:THREE.AdditiveBlending});
+    this.arrows=new THREE.InstancedMesh(geometry,material,256);
+    this.glow=new THREE.InstancedMesh(geometry,glow,256);
+    for (const mesh of [this.glow,this.arrows]) {
+      mesh.frustumCulled=false;
+      mesh.renderOrder=999;
+      this.group.add(mesh);
+    }
     this.group.visible=false;
     scene.add(this.group);
     this.distance=document.getElementById('quest-distance');
@@ -162,17 +172,20 @@ export class QuestTrail {
     this.group.visible=points.length>1;
     if(!this.group.visible){this.distance.textContent+=' · 경로를 찾는 중';return;}
     this.distance.textContent=Math.ceil(meters)+' m';
-    this.line.geometry.dispose();
-    this.line.geometry=new THREE.BufferGeometry().setFromPoints(surfacePoints(world,points));
-    this.arrows.count=Math.min(points.length-1,256);
+    const samples=arrowSamples(points);
+    this.glow.count=this.arrows.count=Math.min(samples.length,256);
     for(let i=0;i<this.arrows.count;i++){
-      const point=points[i],next=points[i+1];
-      this.dummy.position.copy(point).lerp(next,.55);
-      this.dummy.position.y=(world.ground(this.dummy.position.x,this.dummy.position.z) ?? this.dummy.position.y)+trailClearance;
-      this.dummy.rotation.y=Math.atan2(point.x-next.x,point.z-next.z);
+      const {position,heading}=samples[i];
+      this.dummy.position.copy(position);
+      this.dummy.position.y=(world.ground(position.x,position.z) ?? position.y)+trailClearance;
+      this.dummy.rotation.y=heading;
+      this.dummy.scale.setScalar(1);
       this.dummy.updateMatrix();
       this.arrows.setMatrixAt(i,this.dummy.matrix);
+      this.dummy.scale.set(1.38,1,1.38);
+      this.dummy.updateMatrix();
+      this.glow.setMatrixAt(i,this.dummy.matrix);
     }
-    this.arrows.instanceMatrix.needsUpdate=true;
+    this.arrows.instanceMatrix.needsUpdate=this.glow.instanceMatrix.needsUpdate=true;
   }
 }

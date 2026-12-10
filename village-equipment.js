@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { loadModel, rig } from './village-world.js?v=pack1';
+import { loadModel, rig } from './village-world.js?v=steady1';
 
 const directory = 'public/quality/equipment/';
 const defaults = [[9601,9602],[9601,9605],[9603],[9604],[9604],[9604]];
@@ -177,7 +177,7 @@ export async function showInventory(profile, actor, model, vitals) {
   let preview, current, equipment=[], revision=0;
   note.textContent='시작 장비 불러오는 중';
   try {
-    inventory ??= fetch(new URL(directory+'starter.json?v=play2',import.meta.url)).then(response=>{
+    inventory ??= fetch(new URL(directory+'starter.json?v=steady1',import.meta.url)).then(response=>{
       if (!response.ok) throw new Error('Inventory HTTP '+response.status);
       return response.json();
     });
@@ -237,8 +237,13 @@ export async function showInventory(profile, actor, model, vitals) {
         button.title=namedSlots[slot]||'빈 가방 칸';
         return button;
       }
-      const label=document.createElement('span');
-      label.textContent=item.bag===254||item.gear ? slotGlyphs[item.slot]||'◇' : '▣';
+      const label=document.createElement('img');
+      label.className='item-art';
+      label.alt='';
+      label.draggable=false;
+      const fallback=new URL('public/icons/generic.svg',import.meta.url).href;
+      label.src=item.iconUrl ? new URL(item.iconUrl,import.meta.url).href : fallback;
+      label.addEventListener('error',()=>{label.src=fallback;},{once:true});
       const count=document.createElement('small');
       count.textContent=item.count>1 ? item.count : '';
       button.append(label,count);

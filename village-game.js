@@ -1,7 +1,7 @@
 import * as THREE from 'three';
-import { QuestTrail, updateNameplates } from './village-navigation.js?v=pack1';
-import { World, START, GUIDE } from './village-world.js?v=pack1';
-import { attachEquipment, loadEquipment, showInventory } from './village-equipment.js?v=pack1';
+import { QuestTrail, updateNameplates } from './village-navigation.js?v=steady1';
+import { World, START, GUIDE } from './village-world.js?v=steady1';
+import { attachEquipment, loadEquipment, showInventory } from './village-equipment.js?v=steady1';
 
 const $ = selector => document.querySelector(selector);
 let scene, targetMarker;
@@ -14,7 +14,7 @@ const stick = new THREE.Vector2();
 const velocity = new THREE.Vector2();
 const input = new THREE.Vector2();
 const cameraPosition = new THREE.Vector3();
-const cameraForward = new THREE.Vector3();
+const cameraTarget = new THREE.Vector3();
 const cameraFocus = new THREE.Vector3();
 const shoulderTarget = new THREE.Vector3();
 const cameraArm = new THREE.Vector3();
@@ -26,6 +26,8 @@ const screen = new THREE.Vector2();
 let player, renderer, sun, target, stickPointer, drag, layoutTimer, summon;
 let yaw = -1.28, pitch = 0.38, hp, mp, last = 0, notifyUntil = 0, questStep = 0;
 let cameraReady = false;
+let cameraReach = 0;
+let playerGround;
 
 function say(message) {
   $('#notice').textContent = message;
@@ -222,20 +224,33 @@ function bindInputs() {
 
 }
 
+function moveOnGround(position, x, z, limit) {
+  if (x === position.x && z === position.z) return false;
+  const height = world.ground(x, z);
+  if (height === undefined || Math.abs(height - playerGround) > limit) return false;
+  playerGround = height;
+  position.x = x;
+  position.z = z;
+  return true;
+}
+
+function settlePlayer(dt) {
+  const p = player.root.position;
+  const delta = playerGround - p.y;
+  if (Math.abs(delta) > .025) p.y = THREE.MathUtils.damp(p.y, playerGround, 18, dt);
+}
+
 function walk(dt) {
   const right = Number(keys.has('d') || keys.has('arrowright')) - Number(keys.has('a') || keys.has('arrowleft')) + stick.x;
   const forward = Number(keys.has('w') || keys.has('arrowup')) - Number(keys.has('s') || keys.has('arrowdown')) - stick.y;
   input.set(right, forward);
   if (input.lengthSq() > 1) input.normalize();
   if (input.lengthSq() < 0.004) input.set(0, 0);
-  camera.getWorldDirection(cameraForward);
-  cameraForward.y = 0;
-  if (cameraForward.lengthSq() < 1e-6) cameraForward.set(-Math.sin(yaw), 0, -Math.cos(yaw));
-  cameraForward.normalize();
+  // Input belongs to the orbit heading, independent of spring and collision motion.
+  const s = Math.sin(yaw), c = Math.cos(yaw);
   const sprint = keys.has('shift') || stick.lengthSq() > .72;
   // Camera right is the cross product of forward and world up. Pointer Y increases down the screen.
-  input.set(input.y * cameraForward.x - input.x * cameraForward.z,
-    input.y * cameraForward.z + input.x * cameraForward.x).multiplyScalar(sprint ? 6.6 : 3.4);
+  input.set(input.x * c - input.y * s, -input.x * s - input.y * c).multiplyScalar(sprint ? 6.6 : 3.4);
   velocity.lerp(input, 1 - Math.exp(-16 * dt));
   if (velocity.lengthSq() < 0.08) {
     player.motion.play('idle');
@@ -245,8 +260,8 @@ function walk(dt) {
   const previousX = p.x, previousZ = p.z;
   const x = previousX + velocity.x * dt, z = previousZ + velocity.y * dt;
   const limit = Math.max(0.24, dt * 11);
-  if (world.place(player.root, x, z, limit) || world.place(player.root, x, p.z, limit) ||
-      world.place(player.root, p.x, z, limit)) {
+  if (moveOnGround(p, x, z, limit) || moveOnGround(p, x, p.z, limit) ||
+      moveOnGround(p, p.x, z, limit)) {
     // The exported hero models face local +Z. Use actual displacement when
     // the ground check allows only one component of diagonal movement.
     const heading = Math.atan2(p.x - previousX, p.z - previousZ);
@@ -429,14 +444,20 @@ function updateCamera(dt) {
       break;
     }
   }
-  cameraRay.at(arm, cameraPosition);
-  if (cameraReady && camera.position.distanceTo(cameraFocus) <= arm + .24) {
-    camera.position.lerp(cameraPosition, 1 - Math.exp(-10 * dt));
-  } else {
+  cameraReach = cameraReady ? THREE.MathUtils.damp(cameraReach, arm, arm < cameraReach ? 18 : 5, dt) : arm;
+  cameraRay.at(cameraReach, cameraPosition);
+  if (!cameraReady) {
     camera.position.copy(cameraPosition);
+    cameraTarget.copy(cameraFocus);
+    cameraReady = true;
+  } else {
+    const damp = THREE.MathUtils.damp;
+    camera.position.set(damp(camera.position.x, cameraPosition.x, 13, dt),
+      damp(camera.position.y, cameraPosition.y, 13, dt), damp(camera.position.z, cameraPosition.z, 13, dt));
+    cameraTarget.set(damp(cameraTarget.x, cameraFocus.x, 13, dt),
+      damp(cameraTarget.y, cameraFocus.y, 13, dt), damp(cameraTarget.z, cameraFocus.z, 13, dt));
   }
-  cameraReady = true;
-  camera.lookAt(cameraFocus);
+  camera.lookAt(cameraTarget);
 }
 
 function frame(now) {
@@ -446,10 +467,13 @@ function frame(now) {
     respawnAt = 0;
     hp = profile.maxHp;
     world.place(player.root, START.x, START.z);
+    playerGround = player.root.position.y;
+    velocity.set(0, 0);
     cameraReady = false;
     say('기지에서 다시 일어났습니다');
   }
   if (!respawnAt && !mobilePortrait()) walk(dt);
+  settlePlayer(dt);
   if (now >= layoutTimer) {
     world.updateActors(player.root.position, target);
     minimap();
@@ -528,6 +552,7 @@ export async function enterVillage(selected, model, progress) {
     showInventory(profile, player, model, () => ({hp,mp}));
     player.root.rotation.y = yaw + Math.PI;
     if (!world.place(player.root, START.x, START.z)) throw new Error('Starting terrain unavailable');
+    playerGround = player.root.position.y;
     for (let i = 0; i < slots.length; i++) {
       const skill = skills[i];
       slots[i].querySelector('.icon').textContent = skill.icon;
