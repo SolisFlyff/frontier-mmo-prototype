@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { loadModel } from './village-world.js?v=play1';
+import { loadModel } from './village-world.js?v=play2';
 
 const directory = 'public/quality/equipment/';
 const defaults = [[9601,9602],[9601,9605],[9603],[9604],[9604],[9604]];
@@ -87,7 +87,7 @@ export async function showInventory(job, actor) {
   const slots = document.getElementById('inventory-slots');
   const note = document.getElementById('inventory-note');
   try {
-    inventory ??= fetch(new URL(directory+'starter.json?v=play1',import.meta.url)).then(response=>{
+    inventory ??= fetch(new URL(directory+'starter.json?v=play2',import.meta.url)).then(response=>{
       if (!response.ok) throw new Error('Inventory HTTP ' + response.status);
       return response.json();
     });

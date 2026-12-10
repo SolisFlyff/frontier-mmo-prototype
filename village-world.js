@@ -141,7 +141,7 @@ export class World {
       loadModel('public/quality/actors/Monster_1008522.glb'),
       loadModel('public/quality/actors/Monster_1008523.glb'),
       resource('output/spawns.json', 'json'),
-      resource('public/village/monsters.json', 'json'),
+      resource('public/village/monsters.json?v=play2', 'json'),
       this.loadTile(),
     ]);
     this.characters = [npcA, npcB];

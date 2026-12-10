@@ -1,7 +1,7 @@
 import * as THREE from 'three';
-import { QuestTrail, updateNameplates } from './village-navigation.js?v=play1';
-import { World, START, GUIDE } from './village-world.js?v=play1';
-import { attachEquipment, loadEquipment, showInventory } from './village-equipment.js?v=play1';
+import { QuestTrail, updateNameplates } from './village-navigation.js?v=play2';
+import { World, START, GUIDE } from './village-world.js?v=play2';
+import { attachEquipment, loadEquipment, showInventory } from './village-equipment.js?v=play2';
 
 const $ = selector => document.querySelector(selector);
 let scene, targetMarker;
