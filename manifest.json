@@ -1,0 +1,9 @@
+{
+  "name": "Frontier — 황혼 평원",
+  "short_name": "Frontier",
+  "start_url": "./",
+  "display": "standalone",
+  "orientation": "landscape",
+  "background_color": "#111817",
+  "theme_color": "#151f22"
+}

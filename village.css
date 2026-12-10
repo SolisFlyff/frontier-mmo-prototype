@@ -21,3 +21,41 @@
 #inventory-items li { display: flex; align-items: center; gap: .75rem; border: 1px solid #5b4b31; border-radius: .3rem; padding: .45rem; }
 #inventory-items .item-icon { display: grid; width: 2rem; height: 2rem; flex-shrink: 0; place-items: center; background: #42342a; border-radius: .25rem; }
 #inventory-items small { display: block; color: #d6c5aa; margin-top: .15rem; }
+
+#nameplates{position:fixed;inset:0;z-index:1;pointer-events:none}
+.nameplate{position:absolute;transform:translate(-50%,-100%);white-space:nowrap;text-align:center;color:#f9f3d9;text-shadow:0 1px 3px #000,0 0 5px #000;font-size:clamp(.64rem,1.6vw,.84rem);line-height:1.12}
+.nameplate small{display:block;color:#e2d4b1;font-size:.72em;margin-top:2px}
+.nameplate.hostile b{color:#ffa88e}
+.nameplate span{display:block;font-weight:900;font-size:1.55em;color:#ffd16a}
+.vitals,.navigator,.target,.skills,#joy,#notice{z-index:2}
+#quest-guide{width:100%;text-align:left;color:var(--gold)}
+#quest-distance{display:block;color:#e9f4c7;font-variant-numeric:tabular-nums}
+#inventory{width:min(94vw,48rem)}
+.inventory-columns{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.65fr);gap:.75rem}
+.inventory-columns h3{font-size:.9rem;color:var(--gold);margin:.4rem 0}
+#inventory-slots{list-style:none;margin:0;padding:0;display:grid;gap:.35rem;font-size:.78rem}
+#inventory-slots li{padding:.45rem;border:1px solid #5b4b31;border-radius:.3rem}
+#inventory-items li>div{flex:1;min-width:0;overflow-wrap:anywhere}
+#inventory-items button{font-size:.76rem;min-height:40px;padding:.3rem .6rem}
+#quest-dialog{width:min(90vw,25rem);background:#201a13;color:var(--ink);border:1px solid var(--gold);border-radius:10px}
+#quest-dialog::backdrop{background:#0008}
+#rotate-prompt{display:none}
+@media (pointer:coarse) and (orientation:portrait){
+  #rotate-prompt{position:fixed;inset:0;z-index:4;display:grid;place-content:center;justify-items:center;text-align:center;padding:24px;background:#142322}
+  #rotate-prompt strong{font-size:1.2rem;color:var(--gold)}
+  #rotate-prompt p{max-width:24ch;color:var(--subtle)}
+  #rotate-prompt small{margin-top:10px}
+}
+@media (pointer:coarse) and (orientation:landscape){
+  .skills{left:auto;right:max(12px,env(safe-area-inset-right));bottom:max(10px,env(safe-area-inset-bottom));transform:none}
+  .skill{width:clamp(46px,7.8vw,60px);height:clamp(44px,14vh,60px)}
+  #joy{width:clamp(82px,27vh,110px);height:clamp(82px,27vh,110px);bottom:max(10px,env(safe-area-inset-bottom))}
+  .vitals{width:min(31vw,190px);padding:6px 8px}
+  .navigator{width:min(28vw,164px);gap:4px}
+  .map-panel{padding:4px}
+  .map-panel canvas{width:clamp(54px,18vh,78px);height:clamp(54px,18vh,78px);margin-bottom:3px}
+  .quest{padding:5px 6px}
+  .navigator button{min-height:34px}
+  #help{display:none}
+}
+@media(max-width:450px){.inventory-columns{grid-template-columns:1fr}}

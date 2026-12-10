@@ -153,6 +153,7 @@ export class World {
         .map(s => ({
           id: 'npc:' + s.source + ':' + s.record_index, name: s.name,
           x: s.position.x, z: -s.position.z, direction: s.direction,
+          title: s.title, level: s.level,
           variant: s.template_id % 2, hostile: s.npc_type === 7 && /^Training /i.test(s.name),
           practice: s.npc_type === 7 && /^Training /i.test(s.name),
         })),

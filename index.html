@@ -3,13 +3,14 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <link rel="manifest" href="./manifest.json">
   <link rel="icon" href="data:,">
   <title>Frontier — 황혼 평원</title>
-  <link rel="stylesheet" href="./village.css?v=equip2">
+  <link rel="stylesheet" href="./village.css?v=play1">
   <script type="importmap">{"imports":{"three":"./vendor/three.module.js"}}</script>
   <script type="module">
     const guest = document.getElementById('guest');
-    import('./character-creation.js?v=equip2').then(() => { guest.disabled = false; }).catch(error => {
+    import('./character-creation.js?v=play1').then(() => { guest.disabled = false; }).catch(error => {
       console.error(error);
       document.getElementById('title-status').textContent = '게임 모듈을 불러오지 못했습니다. 다시 시도해 주세요.';
       guest.disabled = false;
@@ -59,6 +60,7 @@
 
     <section id="play-screen" class="play" hidden aria-label="시작 마을">
       <div id="game"></div>
+      <div id="nameplates" aria-hidden="true"></div>
       <section class="panel vitals" aria-label="캐릭터 상태">
         <div class="name-row"><b id="heroName"></b><span id="heroRole"></span></div>
         <div class="label"><span>체력</span><span id="hptext"></span></div>
@@ -72,20 +74,33 @@
           <strong>시작 마을</strong>
         </section>
         <section class="panel quest" aria-label="퀘스트 안내">
-          <strong>첫걸음</strong>
+          <button id="quest-guide" type="button">첫걸음 · 길 안내 <span id="quest-distance"></span></button>
           <p id="questText" aria-live="polite"></p><button id="talk" type="button">대화 · E</button>
         </section>
-        <button id="inventory-open" type="button">?? ? I</button>
+        <button id="inventory-open" type="button">가방 / 장비 (I)</button>
         <button id="help" type="button">조작 안내</button>
       </aside>
       <dialog id="inventory" aria-labelledby="inventory-title">
         <form method="dialog" class="inventory-heading">
-          <h2 id="inventory-title">?? ? ????</h2>
-          <button type="submit">??</button>
+          <h2 id="inventory-title">장비 및 인벤토리</h2>
+          <button type="submit">닫기</button>
         </form>
         <p id="inventory-note" class="hint"></p>
-        <ul id="inventory-items"></ul>
+        <div class="inventory-columns"><section><h3>착용 장비</h3><ul id="inventory-slots"></ul></section><section><h3>아이템</h3><ul id="inventory-items"></ul></section></div>
       </dialog>
+      <dialog id="quest-dialog" aria-labelledby="quest-speaker">
+        <form method="dialog">
+          <h2 id="quest-speaker">Shondoleon</h2>
+          <p>마을 밖 훈련 표적을 찾아 스킬을 사용해 보세요.</p>
+          <button type="submit">확인</button>
+        </form>
+      </dialog>
+      <aside id="rotate-prompt" aria-label="가로 화면 안내">
+        <strong>휴대폰을 가로로 돌려 주세요</strong>
+        <p>가로 화면에서 이동과 스킬을 편하게 조작할 수 있습니다.</p>
+        <button id="landscape-fullscreen" type="button">전체화면으로 전환</button>
+        <small id="rotation-status" role="status"></small>
+      </aside>
       <div id="target" class="panel target"><b id="targetName"></b><div class="bar"><i id="targetHp" class="hp"></i></div></div>
       <div id="notice" role="status"></div>
       <div id="joy" role="group" aria-label="이동 조이스틱"><div id="knob"></div></div>

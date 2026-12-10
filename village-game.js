@@ -1,11 +1,12 @@
 import * as THREE from 'three';
-import { World, START, GUIDE } from './village-world.js?v=equip2';
-import { attachEquipment, loadEquipment, showInventory } from './village-equipment.js?v=equip2';
+import { QuestTrail, updateNameplates } from './village-navigation.js?v=play1';
+import { World, START, GUIDE } from './village-world.js?v=play1';
+import { attachEquipment, loadEquipment, showInventory } from './village-equipment.js?v=play1';
 
 const $ = selector => document.querySelector(selector);
 let scene, targetMarker;
 const camera = new THREE.PerspectiveCamera(58, innerWidth / innerHeight, 0.12, 450);
-let world, profile, skills;
+let world, profile, skills, trail;
 const slots = [...document.querySelectorAll('.skill')];
 const ends = [0, 0, 0, 0];
 const keys = new Set();
@@ -137,6 +138,12 @@ function resize() {
   renderer.setSize(innerWidth, innerHeight);
 }
 
+function resetStick() {
+  stickPointer = null;
+  stick.set(0, 0);
+  $('#knob').style.transform = 'translate(-50%, -50%)';
+}
+
 function bindInputs() {
   const canvas = renderer.domElement;
   canvas.addEventListener('contextmenu', e => e.preventDefault());
@@ -167,11 +174,6 @@ function bindInputs() {
   }
   const joy = $('#joy');
   const knob = $('#knob');
-  const resetStick = () => {
-    stickPointer = null;
-    stick.set(0, 0);
-    knob.style.transform = 'translate(-50%, -50%)';
-  };
   const updateStick = e => {
     if (e.pointerId !== stickPointer) return;
     const rect = joy.getBoundingClientRect();
@@ -192,7 +194,7 @@ function bindInputs() {
   }
   addEventListener('keydown', e => {
     const key = e.key.toLowerCase();
-    if ($('#inventory').open) return;
+    if ($('#inventory').open || $('#quest-dialog').open || mobilePortrait()) return;
     if (key === 'i' && !e.repeat) $('#inventory-open').click();
     if (key === 'e' && !e.repeat) talk();
     if (/^[1-4]$/.test(key) && !e.repeat) useSkill(Number(key) - 1);
@@ -211,6 +213,11 @@ function bindInputs() {
     $('#inventory').showModal();
   });
   $('#talk').addEventListener('click', talk);
+  $('.quest').addEventListener('click', event=>{ if (!event.target.closest('#talk')) startGuide(); });
+  $('#landscape-fullscreen').addEventListener('click', enableLandscape);
+  addEventListener('resize', () => {
+    if (mobilePortrait()) { keys.clear(); resetStick(); drag=null; }
+  });
   $('#help').addEventListener('click', () => say('WASD 또는 조이스틱 이동 · 드래그 시점 · 적 선택 · 1–4 스킬'));
 
 }
@@ -276,15 +283,41 @@ function enemies(dt) {
   }
 }
 
+const mobilePortrait = () => matchMedia('(pointer: coarse) and (orientation: portrait)').matches;
+
+async function enableLandscape() {
+  try { if (!document.fullscreenElement) await document.documentElement.requestFullscreen?.(); } catch {}
+  try { await screen.orientation?.lock?.('landscape'); } catch {}
+  $('#rotation-status').textContent = mobilePortrait() ? '기기를 직접 가로로 돌려 주세요.' : '';
+}
+
+function startGuide() {
+  const goal = questStep === 0 ? world.records.find(actor => actor.name === GUIDE) :
+    world.records.filter(actor => actor.practice && !actor.defeated).sort((a,b) =>
+      distance(a,player.root.position)-distance(b,player.root.position))[0];
+  if (questStep < 2 && goal) trail.start(goal);
+}
+
+function finishConversation() {
+  if (questStep !== 0) return;
+  keys.clear();
+  resetStick();
+  trail.stop();
+  advanceQuest(1);
+  $('#quest-dialog').showModal();
+}
+
 function talk() {
   if (questStep !== 0) return;
   const guide = world.actors.find(record => record.name === GUIDE && record.root);
-  if (guide && distance(guide.root.position, player.root.position) <= 6) advanceQuest(1);
+  if (guide && distance(guide.root.position, player.root.position) <= 6) finishConversation();
   else say(GUIDE + '에게 가까이 이동하세요');
 }
 
 function advanceQuest(step) {
   $('#talk').hidden = step !== 0;
+  $('#quest-guide').disabled = step === 2;
+  trail?.stop();
   questStep = step;
   $('#questText').textContent = [
     'Shondoleon을 클릭해 말을 거세요.',
@@ -413,7 +446,7 @@ function frame(now) {
     cameraReady = false;
     say('기지에서 다시 일어났습니다');
   }
-  if (!respawnAt) walk(dt);
+  if (!respawnAt && !mobilePortrait()) walk(dt);
   if (now >= layoutTimer) {
     world.updateActors(player.root.position, target);
     minimap();
@@ -444,6 +477,8 @@ function frame(now) {
   }
   const p = player.root.position;
   updateCamera(dt);
+  trail.update(world,p,now,()=>{ if (questStep===0) finishConversation(); });
+  updateNameplates(world,camera,$('#nameplates'),GUIDE,questStep);
   sun.position.set(p.x - 12, p.y + 22, p.z + 11);
   sun.target.position.copy(p);
   hud(now);
@@ -460,6 +495,8 @@ export async function enterVillage(selected, model, progress) {
   scene.background = new THREE.Color(0xa5b7ae);
   scene.fog = new THREE.FogExp2(scene.background, 0.009);
   world = new World(scene);
+  trail = new QuestTrail(scene);
+  if (matchMedia('(pointer: coarse)').matches) screen.orientation?.lock?.('landscape')?.catch(()=>{});
   targetMarker = marker(0xffd884, .83);
   targetMarker.visible = false;
   try {
@@ -485,7 +522,7 @@ export async function enterVillage(selected, model, progress) {
     const [equipment] = await Promise.all([loadEquipment(profile.job.id), world.initialize(progress)]);
     player = world.actor(model, 1.85, profile.job.color);
     attachEquipment(player, equipment);
-    showInventory(profile.job.id);
+    showInventory(profile.job.id, player);
     player.root.rotation.y = yaw;
     if (!world.place(player.root, START.x, START.z)) throw new Error('Starting terrain unavailable');
     for (let i = 0; i < slots.length; i++) {

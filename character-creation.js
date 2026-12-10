@@ -1,7 +1,7 @@
 import * as THREE from 'three';
-import { loadModel, rig } from './village-world.js?v=equip2';
-import { attachEquipment, loadEquipment } from './village-equipment.js?v=equip2';
-import { buildProfile, classes, races, statNames } from './village-roster.js?v=equip2';
+import { loadModel, rig } from './village-world.js?v=play1';
+import { attachEquipment, loadEquipment } from './village-equipment.js?v=play1';
+import { buildProfile, classes, races, statNames } from './village-roster.js?v=play1';
 
 const $ = selector => document.querySelector(selector);
 const title = $('#title-screen'), creator = $('#creator'), play = $('#play-screen');
@@ -74,6 +74,7 @@ function makePreview(host) {
   function clear() {
     if (!actor) return;
     actor.mixer.stopAllAction();
+    attachEquipment(actor, []);
     actor.root.traverse(part => {
       if (part.material?.userData.profileTint) part.material.dispose();
     });
@@ -173,7 +174,7 @@ form.addEventListener('submit', async event => {
   form.setAttribute('aria-busy', 'true');
   status.textContent = '마을 입장을 준비하는 중';
   try {
-    const { enterVillage } = await import('./village-game.js?v=equip2');
+    const { enterVillage } = await import('./village-game.js?v=play1');
     await enterVillage(profile, model, message => { status.textContent = message; });
     preview.dispose();
     preview = null;
