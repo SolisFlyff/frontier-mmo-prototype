@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { World, START, GUIDE } from './village-world.js?v=equip1';
-import { attachEquipment, loadEquipment, showInventory } from './village-equipment.js?v=equip1';
+import { World, START, GUIDE } from './village-world.js?v=equip2';
+import { attachEquipment, loadEquipment, showInventory } from './village-equipment.js?v=equip2';
 
 const $ = selector => document.querySelector(selector);
 let scene, targetMarker;

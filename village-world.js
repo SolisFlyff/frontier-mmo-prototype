@@ -21,6 +21,7 @@ function verifyGlb(bytes, path) {
 async function readMedia(path, oid, declared) {
   const url = new URL(path, mediaRoot);
   if (oid) url.searchParams.set('oid', oid);
+  if (path.startsWith('public/quality/equipment/')) url.searchParams.set('release', 'equip2');
   const response = await fetch(url, { signal: AbortSignal.timeout(90000) });
   if (!response.ok) throw new Error(path + ': LFS HTTP ' + response.status);
   const bytes = await response.arrayBuffer();

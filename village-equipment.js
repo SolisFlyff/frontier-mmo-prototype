@@ -1,4 +1,4 @@
-import { loadModel } from './village-world.js?v=equip1';
+import { loadModel } from './village-world.js?v=equip2';
 
 const directory = 'public/quality/equipment/';
 const loadouts = [
