@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { loadModel } from './village-world.js?v=play2';
+import { loadModel, rig } from './village-world.js?v=pack1';
 
 const directory = 'public/quality/equipment/';
 const defaults = [[9601,9602],[9601,9605],[9603],[9604],[9604],[9604]];
@@ -82,66 +82,209 @@ export function attachEquipment(actor, equipment) {
   }
 }
 
-export async function showInventory(job, actor) {
-  const bag = document.getElementById('inventory-items');
-  const slots = document.getElementById('inventory-slots');
-  const note = document.getElementById('inventory-note');
+function mountPreview(host, profile, model) {
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(32, 1, .1, 20);
+  camera.position.set(0,1.23,4.35);
+  camera.lookAt(0,.98,0);
+  const renderer = new THREE.WebGLRenderer({alpha:true,antialias:true});
+  renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  host.prepend(renderer.domElement);
+  const key = new THREE.DirectionalLight(0xffeed1,2.7);
+  key.position.set(-3,4,5);
+  scene.add(key,new THREE.HemisphereLight(0xf1f9ff,0x615765,2.2));
+  const actor = rig(model,1.85,profile.job.color);
+  scene.add(actor.root);
+  const resize = new ResizeObserver(() => {
+    if (!host.clientWidth || !host.clientHeight) return;
+    camera.aspect=host.clientWidth/host.clientHeight;
+    camera.position.z=Math.max(4.35,3.25/camera.aspect);
+    camera.updateProjectionMatrix();
+    renderer.setSize(host.clientWidth,host.clientHeight,false);
+  });
+  resize.observe(host);
+  const canvas=renderer.domElement;
+  let pointer, lastX, frame, previous=0;
+  canvas.onpointerdown=event=>{
+    if (pointer!==undefined || event.button!==0) return;
+    pointer=event.pointerId;
+    lastX=event.clientX;
+    canvas.setPointerCapture(pointer);
+  };
+  canvas.onpointermove=event=>{
+    if (event.pointerId!==pointer) return;
+    actor.root.rotation.y+=(event.clientX-lastX)*.013;
+    lastX=event.clientX;
+  };
+  canvas.onlostpointercapture=()=>{pointer=undefined;};
+  host.onkeydown=event=>{
+    if (!['ArrowLeft','ArrowRight'].includes(event.key)) return;
+    event.preventDefault();
+    actor.root.rotation.y+=event.key==='ArrowLeft' ? -.24 : .24;
+  };
+  return {
+    actor,
+    animate(onFrame) {
+      function draw(now) {
+        actor.motion.update(previous ? Math.min(.05,(now-previous)/1000) : 0);
+        previous=now;
+        onFrame();
+        renderer.render(scene,camera);
+        frame=requestAnimationFrame(draw);
+      }
+      frame=requestAnimationFrame(draw);
+    },
+    dispose() {
+      cancelAnimationFrame(frame);
+      resize.disconnect();
+      host.onkeydown=null;
+      attachEquipment(actor,[]);
+      actor.mixer.stopAllAction();
+      actor.visual.traverse(part=>{ if (part.material?.userData.profileTint) part.material.dispose(); });
+      renderer.dispose();
+      canvas.remove();
+    },
+  };
+}
+
+const namedSlots = [...slotNames,'목걸이','왼손 반지','오른손 반지','왼쪽 귀걸이','오른쪽 귀걸이'];
+const slotGlyphs = [...icons,'♢','◉','◉','◇','◇'];
+const slotOrder = [[3,5,8,7,6,4],[0,1,2,9,10,11,12,13]];
+
+function statText(item) {
+  return [
+    item.level && '필요 레벨 '+item.level,
+    item.maxAttack && '공격 '+item.minAttack+'–'+item.maxAttack,
+    item.maxMagic && '마법 공격 '+item.minMagic+'–'+item.maxMagic,
+    item.defense && '방어 '+item.defense,
+    item.magicDefense && '마법 방어 '+item.magicDefense,
+    item.block && '방패 방어 '+item.block+'%',
+    item.durability && '내구도 '+item.durability,
+  ].filter(Boolean).join(' · ');
+}
+
+export async function showInventory(profile, actor, model, vitals) {
+  const dialog=document.getElementById('inventory');
+  const host=document.getElementById('inventory-preview');
+  const bag=document.getElementById('inventory-items');
+  const note=document.getElementById('inventory-note');
+  const detail=document.getElementById('inventory-detail');
+  const action=document.getElementById('inventory-action');
+  const controls=[document.getElementById('inventory-left'),document.getElementById('inventory-right')];
+  const stats=document.getElementById('inventory-vitals');
+  const {job}=profile;
+  let preview, current, equipment=[], revision=0;
+  note.textContent='시작 장비 불러오는 중';
   try {
     inventory ??= fetch(new URL(directory+'starter.json?v=play2',import.meta.url)).then(response=>{
-      if (!response.ok) throw new Error('Inventory HTTP ' + response.status);
+      if (!response.ok) throw new Error('Inventory HTTP '+response.status);
       return response.json();
     });
-    const items = (await inventory)[job].map(item=>({...item,equipped:item.bag===254}));
-    note.textContent = '장착 상태는 현재 플레이에 적용됩니다.';
-    if (job===2) note.textContent += ' 훈련용 석궁 슬롯에는 웹용 활과 화살통 외형을 표시합니다.';
-    let revision = 0;
-    function render() {
-      slots.replaceChildren(...slotNames.map((name, i)=>{
-        const row=document.createElement('li');
-        row.textContent=name + ' · ' + (items.find(item=>item.equipped&&item.slot===i)?.name ?? '비어 있음');
-        return row;
-      }));
-      bag.replaceChildren(...items.map(item=>{
-        const row=document.createElement('li');
-        const icon=document.createElement('span');
-        icon.className='item-icon';
-        icon.setAttribute('aria-hidden','true');
-        icon.textContent=item.bag===254 || item.gear ? icons[item.slot] : '▣';
-        const text=document.createElement('div');
-        const title=document.createElement('b');
-        title.textContent=item.name + (item.count>1 ? ' ×'+item.count : '');
-        const stats=document.createElement('small');
-        stats.textContent=[item.equipped?'착용 중':'가방', item.level&&'레벨 '+item.level,
-          item.maxAttack&&'공격 '+item.minAttack+'–'+item.maxAttack, item.maxMagic&&'마법 공격 '+item.minMagic+'–'+item.maxMagic,
-          item.defense&&'방어 '+item.defense, item.magicDefense&&'마법 방어 '+item.magicDefense,
-          item.block&&'방패 방어 '+item.block+'%', item.durability&&'내구도 '+item.durability].filter(Boolean).join(' · ');
-        text.append(title,stats);
-        row.append(icon,text);
-        if (item.bag===254 || item.gear) {
-          const action=document.createElement('button');
-          action.type='button';
-          action.dataset.item=String(item.id);
-          action.textContent=item.equipped?'해제':'장착';
-          action.setAttribute('aria-label',item.name+' '+action.textContent);
-          action.onclick=async ()=>{
-            const next=!item.equipped;
-            if (next) for (const other of items) if (other.slot===item.slot) other.equipped=false;
-            item.equipped=next;
-            render();
-            bag.querySelector('[data-item="'+item.id+'"]')?.focus();
-            const ticket=++revision;
-            const equipment=await loadEquipment(job,items.filter(entry=>entry.equipped).map(entry=>entry.id));
-            if (ticket===revision) attachEquipment(actor,equipment);
-          };
-          row.append(action);
-        }
-        return row;
-      }));
+    const items=(await inventory)[job.id].map(item=>({...item,equipped:item.bag===254}));
+    note.textContent=job.id===2 ? '훈련용 석궁 슬롯은 웹용 활과 화살통으로 표시됩니다.' : '';
+    const gear=item=>Boolean(item&&(item.bag===254||item.gear));
+    const bySlot=i=>items.find(item=>item.equipped&&item.slot===i);
+    const updateStats=()=>{
+      const {hp,mp}=vitals();
+      const worn=items.filter(item=>item.equipped);
+      const total=key=>worn.reduce((sum,item)=>sum+(item[key]||0),0);
+      const values=[
+        total('minAttack')+'–'+total('maxAttack'), total('defense'),
+        Math.ceil(hp)+' / '+profile.maxHp, Math.floor(mp)+' / '+profile.maxMp,
+      ];
+      for (let i=0;i<values.length;i++) if(stats.children[i].lastChild.textContent!==String(values[i])) stats.children[i].lastChild.textContent=values[i];
+    };
+    function select(item) {
+      current=item;
+      detail.replaceChildren();
+      action.hidden=!gear(item);
+      if (!item) {
+        detail.textContent='아이템을 선택하세요.';
+        return;
+      }
+      const title=document.createElement('strong');
+      title.textContent=item.name;
+      const body=document.createElement('small');
+      body.textContent=statText(item)||'수량 '+item.count;
+      detail.append(title,body);
+      action.textContent=item.equipped?'장착 해제':'장착';
+      action.dataset.item=String(item.id);
     }
+    async function toggle(item) {
+      if (!gear(item)) return;
+      if (!item.equipped) {
+        const previous=bySlot(item.slot);
+        if (previous) previous.equipped=false;
+        item.equipped=true;
+      } else item.equipped=false;
+      render();
+      action.focus();
+      const ticket=++revision;
+      const next=await loadEquipment(job.id,items.filter(entry=>entry.equipped).map(entry=>entry.id));
+      if(ticket!==revision) return;
+      equipment=next;
+      attachEquipment(actor,equipment);
+      if(preview) attachEquipment(preview.actor,equipment);
+    }
+    function tile(item, slot) {
+      const button=document.createElement('button');
+      button.type='button';
+      button.className='equipment-tile';
+      if (!item) {
+        button.disabled=true;
+        button.textContent=slotGlyphs[slot]||'';
+        button.title=namedSlots[slot]||'빈 가방 칸';
+        return button;
+      }
+      const label=document.createElement('span');
+      label.textContent=item.bag===254||item.gear ? slotGlyphs[item.slot]||'◇' : '▣';
+      const count=document.createElement('small');
+      count.textContent=item.count>1 ? item.count : '';
+      button.append(label,count);
+      button.dataset.item=String(item.id);
+      button.title=[item.name,statText(item)].filter(Boolean).join('\n');
+      button.setAttribute('aria-label',item.name);
+      button.onclick=()=>select(item);
+      button.ondblclick=()=>toggle(item);
+      return button;
+    }
+    function render() {
+      for(let side=0;side<controls.length;side++) {
+        controls[side].replaceChildren(...slotOrder[side].map(i=>tile(bySlot(i),i)));
+      }
+      const stored=items.filter(item=>!item.equipped);
+      const cells=Array.from({length:Math.max(36,stored.length)},(_,i)=>tile(stored[i]));
+      bag.replaceChildren(...cells);
+      select(current);
+      updateStats();
+    }
+    function openPreview() {
+      if(preview || !dialog.open) return;
+      try {
+        preview=mountPreview(host,profile,model);
+        attachEquipment(preview.actor,equipment);
+        preview.animate(updateStats);
+      } catch(error) {
+        host.textContent='3D 미리보기를 열 수 없습니다.';
+        console.warn(error);
+      }
+    }
+    dialog.addEventListener('close',()=>{
+      preview?.dispose();
+      preview=null;
+    });
+    document.getElementById('inventory-open').addEventListener('click',openPreview);
+    action.onclick=()=>toggle(current);
     render();
-    const initial=await loadEquipment(job,items.filter(entry=>entry.equipped).map(entry=>entry.id));
-    if (!revision) attachEquipment(actor,initial);
-  } catch (error) {
+    openPreview();
+    const initial=await loadEquipment(job.id,items.filter(item=>item.equipped).map(item=>item.id));
+    if (!revision) {
+      equipment=initial;
+      attachEquipment(actor,equipment);
+      if(preview) attachEquipment(preview.actor,equipment);
+    }
+  } catch(error) {
     inventory=null;
     note.textContent='시작 장비 데이터를 불러오지 못했습니다.';
     console.warn(error);

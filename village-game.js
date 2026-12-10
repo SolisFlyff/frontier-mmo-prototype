@@ -1,7 +1,7 @@
 import * as THREE from 'three';
-import { QuestTrail, updateNameplates } from './village-navigation.js?v=play2';
-import { World, START, GUIDE } from './village-world.js?v=play2';
-import { attachEquipment, loadEquipment, showInventory } from './village-equipment.js?v=play2';
+import { QuestTrail, updateNameplates } from './village-navigation.js?v=pack1';
+import { World, START, GUIDE } from './village-world.js?v=pack1';
+import { attachEquipment, loadEquipment, showInventory } from './village-equipment.js?v=pack1';
 
 const $ = selector => document.querySelector(selector);
 let scene, targetMarker;
@@ -242,11 +242,14 @@ function walk(dt) {
     return;
   }
   const p = player.root.position;
-  const x = p.x + velocity.x * dt, z = p.z + velocity.y * dt;
+  const previousX = p.x, previousZ = p.z;
+  const x = previousX + velocity.x * dt, z = previousZ + velocity.y * dt;
   const limit = Math.max(0.24, dt * 11);
   if (world.place(player.root, x, z, limit) || world.place(player.root, x, p.z, limit) ||
       world.place(player.root, p.x, z, limit)) {
-    const heading = Math.atan2(-velocity.x, -velocity.y);
+    // The exported hero models face local +Z. Use actual displacement when
+    // the ground check allows only one component of diagonal movement.
+    const heading = Math.atan2(p.x - previousX, p.z - previousZ);
     const difference = heading - player.root.rotation.y;
     player.root.rotation.y += Math.atan2(Math.sin(difference), Math.cos(difference)) * (1 - Math.exp(-18 * dt));
     player.motion.play(velocity.lengthSq() > 19 ? 'run' : 'walk');
@@ -522,8 +525,8 @@ export async function enterVillage(selected, model, progress) {
     const [equipment] = await Promise.all([loadEquipment(profile.job.id), world.initialize(progress)]);
     player = world.actor(model, 1.85, profile.job.color);
     attachEquipment(player, equipment);
-    showInventory(profile.job.id, player);
-    player.root.rotation.y = yaw;
+    showInventory(profile, player, model, () => ({hp,mp}));
+    player.root.rotation.y = yaw + Math.PI;
     if (!world.place(player.root, START.x, START.z)) throw new Error('Starting terrain unavailable');
     for (let i = 0; i < slots.length; i++) {
       const skill = skills[i];

@@ -13,13 +13,9 @@
 @media(max-width:690px){.creation-layout{grid-template-columns:minmax(0,1fr)}.preview{min-height:270px}.vitals{width:min(46vw,188px)}.navigator{width:min(37vw,136px)}.map-panel canvas{width:73px;height:73px}.target{top:115px;left:12px;transform:none}.skills{left:auto;right:9px;transform:none}.skill{width:44px;height:48px}.skill small{font-size:.53rem}#joy{width:82px;height:82px;left:10px}#knob{width:34px;height:34px}}
 @media(max-height:530px) and (min-width:691px){.preview{min-height:350px}.creator{padding:12px}.creation-form{gap:6px;padding:12px}.map-panel canvas{width:82px;height:82px}}
 
-#inventory { width: min(90vw, 31rem); max-height: 78vh; color: #fff1cf; background: #201a13; border: 1px solid #b18a4b; border-radius: .8rem; padding: 1rem; }
 #inventory::backdrop { background: rgb(0 0 0 / .58); }
 .inventory-heading { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
 .inventory-heading h2 { margin: 0; font-size: 1.2rem; }
-#inventory-items { list-style: none; padding: 0; margin: 0; display: grid; gap: .4rem; }
-#inventory-items li { display: flex; align-items: center; gap: .75rem; border: 1px solid #5b4b31; border-radius: .3rem; padding: .45rem; }
-#inventory-items .item-icon { display: grid; width: 2rem; height: 2rem; flex-shrink: 0; place-items: center; background: #42342a; border-radius: .25rem; }
 #inventory-items small { display: block; color: #d6c5aa; margin-top: .15rem; }
 
 #nameplates{position:fixed;inset:0;z-index:1;pointer-events:none}
@@ -31,12 +27,6 @@
 #quest-guide{width:100%;text-align:left;color:var(--gold)}
 #quest-distance{display:block;color:#e9f4c7;font-variant-numeric:tabular-nums}
 #inventory{width:min(94vw,48rem)}
-.inventory-columns{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.65fr);gap:.75rem}
-.inventory-columns h3{font-size:.9rem;color:var(--gold);margin:.4rem 0}
-#inventory-slots{list-style:none;margin:0;padding:0;display:grid;gap:.35rem;font-size:.78rem}
-#inventory-slots li{padding:.45rem;border:1px solid #5b4b31;border-radius:.3rem}
-#inventory-items li>div{flex:1;min-width:0;overflow-wrap:anywhere}
-#inventory-items button{font-size:.76rem;min-height:40px;padding:.3rem .6rem}
 #quest-dialog{width:min(90vw,25rem);background:#201a13;color:var(--ink);border:1px solid var(--gold);border-radius:10px}
 #quest-dialog::backdrop{background:#0008}
 #rotate-prompt{display:none}
@@ -58,4 +48,36 @@
   .navigator button{min-height:34px}
   #help{display:none}
 }
-@media(max-width:450px){.inventory-columns{grid-template-columns:1fr}}
+
+#inventory{width:min(94vw,51rem);max-height:90dvh;color:#edf4ff;background:#141f32;border:1px solid #7189a4;border-radius:12px;box-shadow:0 18px 70px #000a;padding:12px}
+#inventory .inventory-heading{padding:0 0 8px;border-bottom:1px solid #50637d}
+#inventory-note{min-height:0;margin:.35rem 0 .55rem}
+#inventory-note:empty{display:none}
+.equipment-layout{display:grid;grid-template-columns:minmax(0,1.06fr) minmax(0,1fr);gap:12px;padding-top:8px}
+.equipment-character,.equipment-bag{min-width:0;padding:8px;border:1px solid #465877;background:#19273d;border-radius:8px}
+.equipment-paperdoll{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:5px;min-height:225px}
+.equipment-slots{display:grid;grid-auto-rows:1fr;gap:4px}
+#inventory-preview{min-width:0;position:relative;overflow:hidden;border-radius:6px;background:radial-gradient(ellipse at 50% 70%,#465c7d,#23344e 60%,#152238)}
+#inventory-preview canvas{display:block;position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab}
+#inventory-preview canvas:active{cursor:grabbing}
+.equipment-tile{aspect-ratio:1;position:relative;display:grid;place-items:center;padding:0;min-width:0;border:1px solid #526b89;border-radius:5px;background:linear-gradient(145deg,#344969,#22334e);color:#f2ce83}
+.equipment-tile:hover,.equipment-tile:focus-visible{background:#425b80}
+.equipment-tile:disabled{opacity:.48;cursor:default}
+.equipment-tile small{position:absolute;bottom:2px;right:4px;font-size:.66rem;color:#fff}
+.equipment-slots .equipment-tile{width:clamp(25px,5.4vh,39px)}
+#inventory-items{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px;margin:0;padding:0}
+#inventory-vitals{display:grid;grid-template-columns:repeat(2,1fr);gap:3px 8px;margin:7px 0 0;font-size:.7rem}
+#inventory-vitals div{display:flex;justify-content:space-between;gap:4px}
+#inventory-vitals dt{color:#bcccec}
+#inventory-vitals dd{margin:0;font-variant-numeric:tabular-nums}
+.equipment-inspect{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:8px;font-size:.76rem;min-height:36px}
+#inventory-detail small{display:block;color:#c7d8ee;margin-top:3px}
+#inventory-action{flex-shrink:0;padding:.35rem .55rem}
+@media(max-width:540px) and (orientation:portrait){.equipment-layout{grid-template-columns:1fr}}
+@media(max-height:485px) and (orientation:landscape){
+  #inventory{padding:7px;width:min(96vw,47rem)}
+  .equipment-layout{gap:6px;padding-top:4px}
+  .equipment-character,.equipment-bag{padding:5px}
+  .equipment-paperdoll{min-height:190px}
+  #inventory-items{grid-template-columns:repeat(8,minmax(0,1fr))}
+}
