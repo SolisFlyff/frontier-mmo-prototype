@@ -1,0 +1,10 @@
+*.glb filter=lfs diff=lfs merge=lfs -text
+*.png filter=lfs diff=lfs merge=lfs -text
+*.bin filter=lfs diff=lfs merge=lfs -text
+*.ktx2 filter=lfs diff=lfs merge=lfs -text
+
+# Keep legacy Pages assets directly available.
+assets/4story/*.glb -filter -diff -merge -text
+output/4story_glb/*.glb -filter -diff -merge -text
+public/characters/*.glb -filter -diff -merge -text
+public/village/**/*.glb -filter -diff -merge -text
