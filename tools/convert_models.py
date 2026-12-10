@@ -1,7 +1,8 @@
-﻿"""Export 4Dev TMH meshes with TOB-bound TTX textures and TAC animation."""
+"""Export 4Dev TMH meshes with TOB-bound TTX textures and TAC animation."""
 import argparse
 from io import BytesIO
 from pathlib import Path
+from dataclasses import dataclass
 import zlib
 
 import numpy as np
@@ -15,7 +16,19 @@ MIRROR = np.diag([1, 1, -1, 1])
 IDENTITY_QUAT = np.array([1., 0., 0., 0.])
 
 
-def object_parts(reader):
+@dataclass(frozen=True)
+class Material:
+    texture: int | None
+    color: int = 0xFFFFFFFF
+    two_sided: bool = False
+    second: int = 0
+    operation: int = 0
+    minimum_alpha: int = 0
+    z_write: bool = True
+    src_blend: int = 5
+    dest_blend: int = 6
+
+def object_parts(reader, *, action_map=False, cloth=None):
     def effects():
         reader.take(49 * reader.count())
         reader.take(20 * reader.count())
@@ -37,24 +50,29 @@ def object_parts(reader):
 
     parts = []
     for _ in range(reader.count()):
-        reader.take(4)  # cloth kind
+        kind, = reader.get("I")
+        chosen = False
         for variant in range(reader.count()):
-            reader.take(4)
+            cloth_id, = reader.get("I")
             for choice in range(reader.count()):
-                _, mesh = reader.get("II")
+                mesh_id, mesh = reader.get("II")
                 materials = []
                 for _ in range(reader.count()):
-                    texture, _ = reader.get("II")
+                    texture, second = reader.get("II")
                     reader.take(2)
-                    _, color = reader.get("II")
-                    reader.take(27)
-                    two_sided, = reader.get("B")
+                    _, color, _, operation, dest, src, _, _ = reader.get("7If")
+                    alpha, _, z_write, two_sided = reader.get("BBBB")
                     reader.take(9)
-                    materials.append((texture, color, bool(two_sided)))
-                if variant == choice == 0 and mesh:
+                    materials.append(Material(texture, color, bool(two_sided), second,
+                                              operation, alpha, bool(z_write), src, dest))
+                selected = cloth.get(kind) if cloth else None
+                if mesh and not chosen and (selected is None or selected == (cloth_id, mesh_id)):
                     parts.append((mesh, materials))
+                    chosen = True
     if reader.pos != len(reader.data):
         raise ValueError(f"TOB has {len(reader.data) - reader.pos} trailing bytes")
+    if action_map:
+        return parts, actions
     return parts, list(dict.fromkeys(actions[key] for key in sorted(actions) if actions[key]))
 
 
@@ -119,6 +137,9 @@ def tracks(reader):
         rows = reader.array(reader.count(), width + 1)
         ticks = rows[:, 0].copy().view("<i4")
         values = rows[:, 1:].astype(float)
+        if width == 3 and not result and len(values):
+            # InitPositionKey converts absolute source positions to offsets from key 0.
+            values -= values[0].copy()
         if width == 4 and len(values):
             values = np.roll(values, 1, axis=1)  # xyzw -> wxyz
             values /= np.linalg.norm(values, axis=1)[:, None]
@@ -246,25 +267,51 @@ def export_model(meshes, textures, animations, parts, actions, name, output):
     texture_ids = {}
     bindings = []
 
-    def material(spec):
-        if spec not in material_ids:
-            key, color, two_sided = spec
-            if key and key not in texture_ids:
-                image = texture_image(textures, key)
-                texture_ids[key] = len(export.glb.textures)
-                source = len(export.glb.images)
-                export.glb.images.append(gl.Image(bufferView=export.view(image), mimeType="image/png", name=str(key)))
-                export.glb.textures.append(gl.Texture(source=source))
-            info = gl.TextureInfo(index=texture_ids[key]) if key else None
-            rgba = [(color >> shift & 255) / 255 for shift in (16, 8, 0, 24)] if color else [1., 1., 1., 1.]
-            # OBJTEX color flags can override the stored alpha at runtime.
+    def texture(key):
+        if not key:
+            return None, (255, 255), False
+        if key not in texture_ids:
+            png = texture_image(textures, key)
+            with Image.open(BytesIO(png)) as image:
+                alpha = image.getchannel("A")
+                extremes = alpha.getextrema()
+                histogram = alpha.histogram()
+                binary = sum(histogram[1:255]) <= max(2, image.width * image.height * 0.005)
+            source = len(export.glb.images)
+            export.glb.images.append(gl.Image(bufferView=export.view(png), mimeType="image/png", name=str(key)))
+            texture_ids[key] = (len(export.glb.textures), extremes, binary)
+            export.glb.textures.append(gl.Texture(source=source))
+        return texture_ids[key]
+
+    def material(spec, skinned):
+        identity = spec, skinned
+        if identity not in material_ids:
+            key, alpha, binary = texture(spec.texture)
+            info = gl.TextureInfo(index=key) if key is not None else None
+            rgba = [(spec.color >> shift & 255) / 255 for shift in (16, 8, 0, 24)] if spec.color else [1.] * 4
             if rgba[3] == 0:
                 rgba[3] = 1.
-            pbr = gl.PbrMetallicRoughness(baseColorFactor=rgba, baseColorTexture=info, metallicFactor=0, roughnessFactor=1)
-            material_ids[spec] = len(export.glb.materials)
-            export.glb.materials.append(gl.Material(pbrMetallicRoughness=pbr, doubleSided=two_sided,
-                                                    alphaMode="MASK" if key else "OPAQUE"))
-        return material_ids[spec]
+            mode, cutoff = "OPAQUE", None
+            if rgba[3] < 1 or (alpha[0] < 255 and (not spec.z_write or spec.src_blend != 5 or spec.dest_blend != 6)):
+                mode = "BLEND"
+            elif alpha[0] < 255:
+                mode = "MASK"
+                cutoff = spec.minimum_alpha / 255 if spec.minimum_alpha else (0.5 if binary else 0.32)
+            extra = {"tachyonOperation": spec.operation}
+            if spec.second:
+                try:
+                    second, _, _ = texture(spec.second)
+                    # D3D stage 1 may be detail, emissive, or another operator; retain its source
+                    # rather than interpreting it as a metallic or reflection map.
+                    extra["tachyonStage1Texture"] = second
+                    extra["tachyonStage1TexCoord"] = 0 if skinned else 1
+                except (KeyError, ValueError, OSError):
+                    extra["tachyonStage1Resource"] = spec.second
+            pbr = gl.PbrMetallicRoughness(baseColorFactor=rgba, baseColorTexture=info, metallicFactor=0, roughnessFactor=.86)
+            material_ids[identity] = len(export.glb.materials)
+            export.glb.materials.append(gl.Material(pbrMetallicRoughness=pbr, doubleSided=spec.two_sided,
+                                                     alphaMode=mode, alphaCutoff=cutoff, extras=extra))
+        return material_ids[identity]
 
     for key, materials in parts:
         vertices, inverse, groups = read_mesh(meshes.read(key))
@@ -274,6 +321,8 @@ def export_model(meshes, textures, animations, parts, actions, name, output):
         attrs = export.attributes(vertices[:, :3] * AXIS, vertices[:, normal_offset:normal_offset + 3] * AXIS,
                                   vertices[:, normal_offset + 3:normal_offset + 5])
         skin = None
+        if not len(inverse) and any(spec.second for spec in materials):
+            attrs.TEXCOORD_1 = export.accessor(vertices[:, 8:10], "VEC2", target=34962)
         if len(inverse):
             packed = vertices[:, 6].copy().view("<u4")
             joints = (packed[:, None] >> np.array([0, 8, 16, 24], dtype=np.uint32)) & 255
@@ -292,14 +341,16 @@ def export_model(meshes, textures, animations, parts, actions, name, output):
                                             inverseBindMatrices=export.accessor(inverse_bind.reshape(-1, 16), "MAT4")))
             bindings.append(nodes)
         export.mesh(f"{meshes.name(key)}_{key}", [
-            export.primitive(attrs, faces, material(materials[slot]) if slot < len(materials) else None)
+            export.primitive(attrs, faces, material(materials[slot], bool(len(inverse))) if slot < len(materials) else None)
             for slot, faces in groups
         ], skin)
 
-    for key in actions:
+    for action in actions:
+        key, state = action if isinstance(action, tuple) else (action, None)
         clip = read_clip(animations, key)
         if clip is not None:
-            animate(export, bindings, clip, f"{animations.name(key)}_{key}")
+            clip_name = f"{animations.name(key)}_{key}"
+            animate(export, bindings, clip, f"{state}/{clip_name}" if state else clip_name)
     animated = {channel.target.node for anim in export.glb.animations for channel in anim.channels}
     for index in animated:
         node = export.glb.nodes[index]
@@ -313,6 +364,26 @@ def export_model(meshes, textures, animations, parts, actions, name, output):
     print(f"{len(export.glb.meshes)} meshes, {len(export.glb.images)} images, {len(export.glb.animations)} clips")
 
 
+RUNTIME_ACTIONS = {"idle": 0, "walk": 3, "run": 4, "attack": 54, "hit": 56, "die": 6}
+
+
+def runtime_actions(game, action_map):
+    reader = Reader((game / "Tcd/TAction.tcd").read_bytes())
+    count, = reader.get("H")
+    chart = [reader.get("IIBI") for _ in range(count)]
+    choices = {}
+    for (act, variant), animation in sorted(action_map.items()):
+        if animation:
+            choices.setdefault(act, animation)
+    named = []
+    for state, logical in RUNTIME_ACTIONS.items():
+        actions = sorted((packed & 255, act) for packed, act, _, _ in chart if packed >> 8 == logical)
+        clip = next((choices[act] for _, act in actions if act in choices), None)
+        if clip:
+            named.append((clip, state))
+    return named
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--game", type=Path, default=GAME)
@@ -323,6 +394,9 @@ def main():
                         help="Override TOB clips with TAC resource IDs")
     parser.add_argument("--texture-id", type=lambda value: int(value, 0),
                         help="TTX resource ID for standalone mesh export")
+    parser.add_argument("--runtime-clips", action="store_true", help="Use TAction.tcd roles for browser state clips")
+    parser.add_argument("--compatible-actions-from", type=lambda value: int(value, 0),
+                        help="Fill missing roles from a TOB sharing the same idle/walk/run resources")
     parser.add_argument("--texture-detail", type=int, choices=(0, 1, 2), default=0)
     args = parser.parse_args()
     meshes = Catalog(args.game, "TClientM.IDX")
@@ -330,13 +404,24 @@ def main():
     animations = Catalog(args.game, "TClientA.IDX")
     if args.mesh_id is not None:
         groups = read_mesh(meshes.read(args.mesh_id))[2]
-        materials = [(args.texture_id, 0xffffffff, False)] * (max(slot for slot, _ in groups) + 1) if args.texture_id else []
+        materials = [Material(args.texture_id)] * (max(slot for slot, _ in groups) + 1) if args.texture_id else []
         export_model(meshes, textures, animations, [(args.mesh_id, materials)], args.animation_id or [],
                      f"mesh_{args.mesh_id}", args.out)
     else:
         objects = Catalog(args.game, "TClientO.IDX")
         for key in args.object_id or [1008518]:
-            parts, actions = object_parts(objects.read(key))
+            parts, actions = object_parts(objects.read(key), action_map=args.runtime_clips)
+            if args.runtime_clips:
+                actions = runtime_actions(args.game, actions)
+                if args.compatible_actions_from is not None:
+                    _, fallback = object_parts(objects.read(args.compatible_actions_from), action_map=True)
+                    roles = {state: clip for clip, state in actions}
+                    donor = {state: clip for clip, state in runtime_actions(args.game, fallback)}
+                    if not all(roles.get(state) is not None and roles[state] == donor.get(state)
+                               for state in ("idle", "walk", "run")):
+                        parser.error("TOB action sets do not share identical idle, walk and run resources")
+                    actions.extend((clip, state) for state, clip in donor.items() if state not in roles)
+                print("Action roles:", ", ".join(f"{state}={clip}" for clip, state in actions))
             export_model(meshes, textures, animations, parts, args.animation_id or actions,
                          f"{Path(objects.name(key)).stem}_{key}", args.out)
 

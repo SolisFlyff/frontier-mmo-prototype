@@ -2,9 +2,9 @@ import * as THREE from 'three';
 
 // IDs and attribute modifiers follow TRACECHART and TCLASSCHART.
 export const races = [
-  { id: 0, name: '인간', model: 'assets/4story/Character_1087338.glb', stats: [10, 11, 9, 9, 8, 11] },
-  { id: 1, name: '야수족', model: 'public/characters/Character_1087341.glb', stats: [11, 10, 11, 8, 9, 9] },
-  { id: 2, name: '요정', model: 'public/characters/Character_1087342.glb', stats: [8, 9, 9, 11, 11, 10] },
+  { id: 0, name: '인간', model: 'public/quality/actors/Character_1087358.glb', stats: [10, 11, 9, 9, 8, 11] },
+  { id: 1, name: '야수족', model: 'public/quality/actors/Character_1087409.glb', stats: [11, 10, 11, 8, 9, 9] },
+  { id: 2, name: '요정', model: 'public/quality/actors/Character_1087342.glb', stats: [8, 9, 9, 11, 11, 10] },
 ];
 
 const hit = (id, name, icon, cooldown, range, damage, cost = 0) => ({ id, name, icon, cooldown, range, damage, cost });

@@ -8,11 +8,47 @@ const models = new Map();
 export const START = new THREE.Vector3(3664.405, 0, -557.2542);
 export const GUIDE = 'Shondoleon';
 
+const mediaRoot = new URL('https://media.githubusercontent.com/media/SolisFlyff/frontier-mmo-prototype/main/');
+const magic = 0x46546c67;
+
+function verifyGlb(bytes, path) {
+  const header = new DataView(bytes);
+  if (bytes.byteLength < 12 || header.getUint32(0, true) !== magic ||
+      header.getUint32(8, true) !== bytes.byteLength) throw new Error(path + ': invalid GLB header');
+  return bytes;
+}
+
+async function readMedia(path, oid, declared) {
+  const url = new URL(path, mediaRoot);
+  if (oid) url.searchParams.set('oid', oid);
+  const response = await fetch(url, { signal: AbortSignal.timeout(90000) });
+  if (!response.ok) throw new Error(path + ': LFS HTTP ' + response.status);
+  const bytes = await response.arrayBuffer();
+  if (declared && bytes.byteLength !== declared) throw new Error(path + ': LFS file mismatch');
+  return verifyGlb(bytes, path);
+}
+
 async function resource(path, type) {
-  const url = new URL(path, base);
-  const response = await fetch(url, { signal: AbortSignal.timeout(30000) });
+  const pages = location.hostname === 'm-game.kro.kr' || location.hostname.endsWith('.github.io');
+  if (pages && type === 'arrayBuffer' && path.startsWith('public/quality/')) {
+    // Branch-based Pages may publish an LFS pointer or omit the file.
+    return readMedia(path);
+  }
+  const response = await fetch(new URL(path, base), { signal: AbortSignal.timeout(45000) });
   if (!response.ok) throw new Error(path + ': HTTP ' + response.status);
-  return response[type]();
+  const result = await response[type]();
+  if (type !== 'arrayBuffer') return result;
+  if (result.byteLength >= 12 && new DataView(result).getUint32(0, true) === magic) {
+    return verifyGlb(result, path);
+  }
+  const pointer = new TextDecoder().decode(result.slice(0, 512));
+  if (!pointer.startsWith('version https://git-lfs.github.com/spec/v1')) {
+    throw new Error(path + ': expected GLB bytes');
+  }
+  const declared = Number(/^size ([0-9]+)$/m.exec(pointer)?.[1]);
+  const oid = /^oid sha256:([0-9a-f]{64})$/m.exec(pointer)?.[1];
+  if (!oid || !Number.isSafeInteger(declared) || declared < 12) throw new Error(path + ': invalid LFS pointer');
+  return readMedia(path, oid, declared);
 }
 
 export function loadModel(path) {
@@ -38,10 +74,32 @@ export function loadModel(path) {
 export function rig(gltf, height = 1.85, tint = null) {
   const visual = clone(gltf.scene);
   const mixer = new THREE.AnimationMixer(visual);
-  if (gltf.animations[0]) {
-    mixer.clipAction(gltf.animations[0]).play();
+  const actions = new Map();
+  for (const clip of gltf.animations) {
+    const role = clip.name.split('/')[0];
+    if (!actions.has(role)) actions.set(role, mixer.clipAction(clip));
+  }
+  const idle = actions.get('idle') || (gltf.animations[0] ? mixer.clipAction(gltf.animations[0]) : null);
+  let action = idle, lock = 0;
+  if (idle) {
+    idle.play();
     mixer.update(0);
   }
+  const motion = {
+    play(role, once = false) {
+      const next = actions.get(role) || (!once && role === 'run' ? actions.get('walk') : null) || (!once ? idle : null);
+      if (!next || (!once && lock > 0) || (next === action && !once)) return;
+      next.reset().setEffectiveWeight(1).setEffectiveTimeScale(1)
+        .setLoop(once ? THREE.LoopOnce : THREE.LoopRepeat, once ? 1 : Infinity);
+      next.clampWhenFinished = once;
+      next.play();
+      if (action && next !== action) next.crossFadeFrom(action, once ? .10 : .20, true);
+      action = next;
+      if (once) lock = Math.max(.13, next.getClip().duration - .08);
+    },
+    update(dt) { lock = Math.max(0, lock - dt); mixer.update(dt); },
+    duration(role) { return actions.get(role)?.getClip().duration ?? .45; },
+  };
   visual.updateMatrixWorld(true);
   visual.traverse(object => { if (object.isSkinnedMesh) object.skeleton.update(); });
   const bounds = new THREE.Box3().setFromObject(visual, true);
@@ -61,7 +119,7 @@ export function rig(gltf, height = 1.85, tint = null) {
   });
   const root = new THREE.Group();
   root.add(visual);
-  return { root, mixer };
+  return { root, mixer, motion };
 }
 
 export class World {
@@ -69,16 +127,18 @@ export class World {
     this.scene = scene;
     this.terrain = [];
     this.actors = [];
+    this.obstacles = [];
+    this.fieldStarted = false;
   }
 
   async initialize(progress) {
     progress('시작 마을 지형을 불러오는 중');
     const [npcA, npcB, monsterA, monsterB, monsterC, spawns, monsters] = await Promise.all([
-      loadModel('assets/4story/Character_1087338.glb'),
-      loadModel('assets/4story/Character_1087340.glb'),
-      loadModel('output/4story_glb/Monster_1008518.glb'),
-      loadModel('assets/4story/Monster_1008522.glb'),
-      loadModel('assets/4story/Monster_1008523.glb'),
+      loadModel('public/quality/actors/Character_1087338.glb'),
+      loadModel('public/quality/actors/Character_1087340.glb'),
+      loadModel('public/quality/actors/Monster_1008518.glb'),
+      loadModel('public/quality/actors/Monster_1008522.glb'),
+      loadModel('public/quality/actors/Monster_1008523.glb'),
       resource('output/spawns.json', 'json'),
       resource('public/village/monsters.json', 'json'),
       this.loadTile(),
@@ -101,68 +161,58 @@ export class World {
     await this.loadProps();
   }
 
-  async loadProps() {
-    const placements = await resource('public/village/props.json', 'json');
-    const ids = [...new Set(placements.map(p => p.id))];
-    const models = await Promise.all(ids.map(id => loadModel('public/village/props/' + id + '.glb')));
-    const dummy = new THREE.Object3D();
+  async loadProps(field = false) {
+    const path = field ? 'public/quality/FieldPropsHQ.glb' : 'public/quality/VillagePropsHQ.glb';
+    const { scene } = await loadModel(path);
     const matrix = new THREE.Matrix4();
-    const batch = new THREE.Group();
-    for (let i = 0; i < ids.length; i++) {
-      const locations = placements.filter(p => p.id === ids[i]);
-      const template = models[i].scene;
-      template.updateMatrixWorld(true);
-      template.traverse(part => {
-        if (!part.isMesh || part.isSkinnedMesh) return;
-        const instances = new THREE.InstancedMesh(part.geometry, part.material, locations.length);
-        for (let j = 0; j < locations.length; j++) {
-          const placement = locations[j];
-          dummy.position.set(...placement.position);
-          dummy.rotation.set(...placement.rotation, 'YXZ');
-          dummy.scale.set(...placement.scale);
-          dummy.updateMatrix();
-          matrix.multiplyMatrices(dummy.matrix, part.matrixWorld);
-          instances.setMatrixAt(j, matrix);
+    const box = new THREE.Box3();
+    const span = new THREE.Vector3();
+    scene.traverse(mesh => {
+      if (!mesh.isMesh) return;
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      if (!mesh.isInstancedMesh) return;
+      mesh.geometry.computeBoundingBox();
+      for (let i = 0; i < mesh.count; i++) {
+        mesh.getMatrixAt(i, matrix);
+        box.copy(mesh.geometry.boundingBox).applyMatrix4(matrix);
+        box.getSize(span);
+        if (span.x > 2.3 && span.z > 2.3 && span.y > 2.5 && !mesh.material.alphaTest) {
+          this.obstacles.push(box.clone());
         }
-        instances.computeBoundingSphere();
-        instances.castShadow = true;
-        instances.receiveShadow = true;
-        batch.add(instances);
-      });
-    }
-    this.scene.add(batch);
+      }
+    });
+    this.scene.add(scene);
   }
 
-  async loadTile() {
-    const gltf = await loadModel('public/village/StartingVillage.glb');
+  async loadTile(field = false) {
+    const gltf = await loadModel(field ? 'public/quality/Field03HQ.glb' : 'public/quality/StartingVillageHQ.glb');
     const mesh = gltf.scene.getObjectByProperty('isMesh', true);
     const geometry = mesh.geometry;
     geometry.computeBoundingBox();
     const { min, max } = geometry.boundingBox;
     const pos = geometry.attributes.position;
-    const normal = geometry.attributes.normal;
     const side = Math.sqrt(pos.count);
     if (!Number.isInteger(side) || side < 2) throw new Error('Unexpected terrain grid');
-    const color = new THREE.Color();
-    const grass = new THREE.Color(0x788559);
-    const stone = new THREE.Color(0xa29479);
-    const colors = new Float32Array(pos.count * 3);
-    const heights = new Float32Array(pos.count);
-    for (let i = 0; i < pos.count; i++) {
-      const x = pos.getX(i);
-      const y = pos.getY(i);
-      const z = pos.getZ(i);
-      heights[i] = y;
-      const slope = THREE.MathUtils.clamp((0.98 - normal.getY(i)) * 2.9, 0, 0.9);
-      const detail = Math.sin(x * 0.042 + Math.cos(z * 0.036) * 2) * Math.cos(z * 0.058);
-      color.copy(grass).lerp(stone, slope).multiplyScalar(0.91 + detail * 0.13 + Math.min(y, 165) * 0.001);
-      color.toArray(colors, i * 3);
-    }
-    geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+    const heights = Float32Array.from({ length: pos.count }, (_, i) => pos.getY(i));
     mesh.receiveShadow = true;
-    mesh.material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 });
-    this.terrain.push({ min: min.clone(), max: max.clone(), heights, side, step: (max.x - min.x) / (side - 1) });
+    if (mesh.material.map) mesh.material.map.anisotropy = 8;
+    if (field && this.terrain.length) {
+      for (const tile of this.terrain) this.scene.remove(tile.scene);
+      this.terrain.length = 0;
+    }
+    this.terrain.push({ min: min.clone(), max: max.clone(), heights, side, step: (max.x - min.x) / (side - 1), scene: gltf.scene });
     this.scene.add(gltf.scene);
+  }
+
+  considerField(position, onFailure) {
+    if (this.fieldStarted || !this.terrain.length) return;
+    const { min, max } = this.terrain[0];
+    if (Math.min(position.x - min.x, max.x - position.x, position.z - min.z, max.z - position.z) > 52) return;
+    this.fieldStarted = true;
+    Promise.allSettled([this.loadTile(true), this.loadProps(true)]).then(results => {
+      if (results.some(result => result.status === 'rejected')) onFailure();
+    });
   }
 
   ground(x, z) {
@@ -178,8 +228,8 @@ export class World {
     const corner = row * side + col;
     const a = heights[corner], b = heights[corner + 1];
     const c = heights[corner + side], d = heights[corner + side + 1];
-    // Same diagonal and interpolation as convert_maps.py.
-    return dx >= dz ? a + (b - a) * dx + (d - b) * dz : a + (d - c) * dx + (c - a) * dz;
+    // Native TMU picks the triangle on either side of dx + dz = 1.
+    return dx + dz <= 1 ? a + (b - a) * dx + (c - a) * dz : d + (c - d) * (1 - dx) + (b - d) * (1 - dz);
   }
 
   place(object, x, z, maxStep = Infinity) {
@@ -201,6 +251,9 @@ export class World {
         this.ground(r.x, r.z) !== undefined)
       .sort((a, b) => Math.hypot(a.x - position.x, a.z - position.z) - Math.hypot(b.x - position.x, b.z - position.z));
     const visible = new Set([...near.filter(r => r.hostile).slice(0, 15), ...near.filter(r => !r.hostile).slice(0, 10)]);
+    for (const record of this.actors) {
+      if (record.defeated && record.root && record.removeAt > performance.now()) visible.add(record);
+    }
     if (target?.root && !target.defeated && Math.hypot(target.x - position.x, target.z - position.z) < 85) visible.add(target);
     for (const record of this.actors) {
       if (visible.has(record)) continue;

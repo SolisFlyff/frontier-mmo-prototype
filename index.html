@@ -9,7 +9,7 @@
   <script type="importmap">{"imports":{"three":"./vendor/three.module.js"}}</script>
   <script type="module">
     const guest = document.getElementById('guest');
-    import('./character-creation.js').then(() => { guest.disabled = false; }).catch(error => {
+    import('./character-creation.js?v=hq1').then(() => { guest.disabled = false; }).catch(error => {
       console.error(error);
       document.getElementById('title-status').textContent = '게임 모듈을 불러오지 못했습니다. 다시 시도해 주세요.';
       guest.disabled = false;

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { loadModel, rig } from './village-world.js';
-import { buildProfile, classes, disposeGear, makeGear, races, statNames } from './village-roster.js';
+import { loadModel, rig } from './village-world.js?v=hq1';
+import { buildProfile, classes, disposeGear, makeGear, races, statNames } from './village-roster.js?v=hq1';
 
 const $ = selector => document.querySelector(selector);
 const title = $('#title-screen'), creator = $('#creator'), play = $('#play-screen');
@@ -173,7 +173,7 @@ form.addEventListener('submit', async event => {
   form.setAttribute('aria-busy', 'true');
   status.textContent = '마을 입장을 준비하는 중';
   try {
-    const { enterVillage } = await import('./village-game.js');
+    const { enterVillage } = await import('./village-game.js?v=hq1');
     await enterVillage(profile, model, message => { status.textContent = message; });
     preview.dispose();
     preview = null;

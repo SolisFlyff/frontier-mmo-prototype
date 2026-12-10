@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { World, START, GUIDE } from './village-world.js';
-import { makeGear } from './village-roster.js';
+import { World, START, GUIDE } from './village-world.js?v=hq1';
+import { makeGear } from './village-roster.js?v=hq1';
 
 const $ = selector => document.querySelector(selector);
 let scene, targetMarker;
@@ -13,6 +13,12 @@ const stick = new THREE.Vector2();
 const velocity = new THREE.Vector2();
 const input = new THREE.Vector2();
 const cameraPosition = new THREE.Vector3();
+const cameraFocus = new THREE.Vector3();
+const shoulderTarget = new THREE.Vector3();
+const cameraArm = new THREE.Vector3();
+const hitPoint = new THREE.Vector3();
+const cameraRay = new THREE.Ray();
+let respawnAt = 0;
 const ray = new THREE.Raycaster();
 const screen = new THREE.Vector2();
 let player, renderer, sun, target, stickPointer, drag, layoutTimer, summon;
@@ -72,7 +78,7 @@ function distance(a, b) {
 }
 
 function useSkill(index) {
-  if (!profile || !player) return;
+  if (!profile || !player || respawnAt) return;
   const now = performance.now();
   const skill = skills[index];
   if (ends[index] > now) return;
@@ -92,6 +98,7 @@ function useSkill(index) {
   }
   ends[index] = now + skill.cooldown * 1000;
   mp -= skill.cost;
+  player.motion.play("attack", true);
   if (skill.heal) {
     hp = Math.min(profile.maxHp, hp + skill.heal);
     markAttack(player.root.position, profile.job.color);
@@ -207,22 +214,29 @@ function walk(dt) {
   if (input.lengthSq() > 1) input.normalize();
   if (input.lengthSq() < 0.004) input.set(0, 0);
   const c = Math.cos(yaw), s = Math.sin(yaw);
-  input.set(input.x * c + input.y * s, -input.x * s + input.y * c).multiplyScalar(7);
+  const sprint = keys.has('shift') || stick.lengthSq() > .72;
+  input.set(input.x * c + input.y * s, -input.x * s + input.y * c).multiplyScalar(sprint ? 6.6 : 3.4);
   velocity.lerp(input, 1 - Math.exp(-16 * dt));
-  if (velocity.lengthSq() < 0.002) return;
+  if (velocity.lengthSq() < 0.08) {
+    player.motion.play('idle');
+    return;
+  }
   const p = player.root.position;
   const x = p.x + velocity.x * dt, z = p.z + velocity.y * dt;
   const limit = Math.max(0.24, dt * 11);
   if (world.place(player.root, x, z, limit) || world.place(player.root, x, p.z, limit) ||
       world.place(player.root, p.x, z, limit)) {
-    player.root.rotation.y = Math.atan2(-velocity.x, -velocity.y);
+    const heading = Math.atan2(-velocity.x, -velocity.y);
+    const difference = heading - player.root.rotation.y;
+    player.root.rotation.y += Math.atan2(Math.sin(difference), Math.cos(difference)) * (1 - Math.exp(-18 * dt));
+    player.motion.play(velocity.lengthSq() > 19 ? 'run' : 'walk');
   }
 }
 
 function enemies(dt) {
   for (const enemy of world.actors) {
-    enemy.mixer.update(dt);
-    if (!profile || !enemy.hostile || enemy.practice || enemy.defeated) continue;
+    enemy.motion.update(dt);
+    if (!profile || !enemy.hostile || enemy.practice || enemy.defeated || respawnAt) continue;
     const p = enemy.root.position, goal = player.root.position;
     const d = distance(p, goal);
     enemy.cool -= dt;
@@ -232,15 +246,19 @@ function enemies(dt) {
       enemy.x = p.x;
       enemy.z = p.z;
       enemy.root.rotation.y = Math.atan2(p.x - goal.x, p.z - goal.z);
+      enemy.motion.play('walk');
     } else if (d <= 2 && Math.abs(p.y - goal.y) < 2 && enemy.cool <= 0) {
       enemy.cool = 1.8;
+      enemy.motion.play('attack', true);
       hp = Math.max(0, hp - 5);
-      if (!hp) {
-        hp = profile.maxHp;
-        world.place(player.root, START.x, START.z);
-        cameraReady = false;
-        say('기지에서 다시 일어났습니다');
+      if (hp) player.motion.play('hit', true);
+      else {
+        player.motion.play('die', true);
+        respawnAt = performance.now() + Math.min(2200, 1000 * player.motion.duration('die'));
+        velocity.set(0, 0);
       }
+    } else {
+      enemy.motion.play('idle');
     }
   }
 }
@@ -268,9 +286,12 @@ function damage(record, amount) {
   record.hp = Math.max(0, record.hp - amount);
   if (!record.hp) {
     record.defeated = true;
-    scene.remove(record.root);
+    record.motion.play('die', true);
+    record.removeAt = performance.now() + Math.min(2200, 1000 * record.motion.duration('die'));
     mp = Math.min(profile.maxMp, mp + 5);
     if (questStep === 1 && record.practice) advanceQuest(2);
+  } else {
+    record.motion.play("hit", true);
   }
   select(record);
 }
@@ -293,7 +314,8 @@ function summonFrame(dt, now) {
     summon.nextHit = now + 1000;
     damage(target, 8);
   }
-  summon.mixer.update(dt);
+  summon.motion.play(d > 1.8 ? "run" : "idle");
+  summon.motion.update(dt);
 }
 
 function minimap() {
@@ -333,17 +355,60 @@ function minimap() {
   ctx.restore();
 }
 
+function updateCamera(dt) {
+  const p = player.root.position;
+  const shoulder = .58;
+  const c = Math.cos(yaw), s = Math.sin(yaw);
+  cameraFocus.set(p.x + c * shoulder, p.y + 1.25, p.z - s * shoulder);
+  shoulderTarget.set(cameraFocus.x + s * 6.1, p.y + 2.05 + pitch * 4.2, cameraFocus.z + c * 6.1);
+  cameraArm.subVectors(shoulderTarget, cameraFocus);
+  const distance = cameraArm.length();
+  cameraArm.normalize();
+  cameraRay.set(cameraFocus, cameraArm);
+  let arm = distance;
+  for (const box of world.obstacles) {
+    // Ignore a volume containing the player, e.g. a walkable building interior.
+    if (box.containsPoint(cameraFocus)) continue;
+    const hit = cameraRay.intersectBox(box, hitPoint);
+    if (hit) arm = Math.min(arm, Math.max(.6, hit.distanceTo(cameraFocus) - .26));
+  }
+  for (let t = .45; t < arm; t += .35) {
+    cameraRay.at(t, hitPoint);
+    const floor = world.ground(hitPoint.x, hitPoint.z);
+    if (floor !== undefined && hitPoint.y - floor < .28) {
+      arm = Math.max(.55, t - .25);
+      break;
+    }
+  }
+  cameraRay.at(arm, cameraPosition);
+  if (cameraReady && camera.position.distanceTo(cameraFocus) <= arm + .24) {
+    camera.position.lerp(cameraPosition, 1 - Math.exp(-10 * dt));
+  } else {
+    camera.position.copy(cameraPosition);
+  }
+  cameraReady = true;
+  camera.lookAt(cameraFocus);
+}
+
 function frame(now) {
   const dt = last ? Math.min(0.05, (now - last) / 1000) : 0;
   last = now;
-  walk(dt);
+  if (respawnAt && now >= respawnAt) {
+    respawnAt = 0;
+    hp = profile.maxHp;
+    world.place(player.root, START.x, START.z);
+    cameraReady = false;
+    say('기지에서 다시 일어났습니다');
+  }
+  if (!respawnAt) walk(dt);
   if (now >= layoutTimer) {
     world.updateActors(player.root.position, target);
     minimap();
+    world.considerField(player.root.position, () => say('필드 일부를 불러오지 못했습니다'));
     layoutTimer = now + 250;
   }
   enemies(dt);
-  player.mixer.update(dt);
+  player.motion.update(dt);
   mp = Math.min(profile.maxMp, mp + dt * 1.35);
   summonFrame(dt, now);
   if (target && (!target.root || target.defeated)) select(null);
@@ -365,13 +430,7 @@ function frame(now) {
     }
   }
   const p = player.root.position;
-  cameraPosition.set(p.x + Math.sin(yaw) * 7.5, p.y + 2.2 + pitch * 5, p.z + Math.cos(yaw) * 7.5);
-  const floor = world.ground(cameraPosition.x, cameraPosition.z);
-  if (floor !== undefined) cameraPosition.y = Math.max(cameraPosition.y, floor + 1.0);
-  if (cameraReady) camera.position.lerp(cameraPosition, 1 - Math.exp(-12 * dt));
-  else camera.position.copy(cameraPosition);
-  cameraReady = true;
-  camera.lookAt(p.x, p.y + 1.2, p.z);
+  updateCamera(dt);
   sun.position.set(p.x - 12, p.y + 22, p.z + 11);
   sun.target.position.copy(p);
   hud(now);
@@ -395,10 +454,13 @@ export async function enterVillage(selected, model, progress) {
     renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
     renderer.setClearColor(scene.background);
     $('#game').appendChild(renderer.domElement);
-    scene.add(new THREE.HemisphereLight(0xdce9f4, 0x65563c, 2.0));
+    scene.add(new THREE.HemisphereLight(0xd4e8fa, 0x807055, 1.48));
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.08;
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-    sun = new THREE.DirectionalLight(0xffe0b0, 2.15);
+    sun = new THREE.DirectionalLight(0xffe2b9, 2.4);
     sun.castShadow = true;
     sun.shadow.mapSize.set(1024, 1024);
     Object.assign(sun.shadow.camera, { left: -18, right: 18, top: 18, bottom: -18, near: 1, far: 55 });
