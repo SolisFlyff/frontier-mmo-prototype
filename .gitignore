@@ -1,0 +1,35 @@
+# Local dependencies and build products
+node_modules/
+__pycache__/
+*.py[cod]
+.venv/
+.vs/
+bin/
+obj/
+*.exe
+*.dll
+*.lib
+*.obj
+*.pdb
+*.bak
+*.mdf
+*.ldf
+
+# Original 4Story game sources and assets
+/4Dev-main/
+**/Game/Data/
+**/Game/Index/
+*.[iI][dD][xX]
+*.[tT][mM][hH]
+*.[tT][tT][xX]
+*.[tT][aA][cC]
+*.[tT][mM][aA]
+*.[tT][mM][uU]
+
+# Local credentials, server configuration, and diagnostics
+.env
+.env.*
+!.env.example
+*.log
+/output/4story_server/
+/server/Configurations/

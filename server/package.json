@@ -1,0 +1,10 @@
+﻿{
+  "name": "frontier-4story-bridge",
+  "private": true,
+  "scripts": {
+    "start": "node 4story_bridge.js"
+  },
+  "dependencies": {
+    "ws": "^8.22.2"
+  }
+}
