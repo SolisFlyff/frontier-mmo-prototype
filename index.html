@@ -5,11 +5,11 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <link rel="icon" href="data:,">
   <title>Frontier — 황혼 평원</title>
-  <link rel="stylesheet" href="./village.css">
+  <link rel="stylesheet" href="./village.css?v=equip1">
   <script type="importmap">{"imports":{"three":"./vendor/three.module.js"}}</script>
   <script type="module">
     const guest = document.getElementById('guest');
-    import('./character-creation.js?v=hq1').then(() => { guest.disabled = false; }).catch(error => {
+    import('./character-creation.js?v=equip1').then(() => { guest.disabled = false; }).catch(error => {
       console.error(error);
       document.getElementById('title-status').textContent = '게임 모듈을 불러오지 못했습니다. 다시 시도해 주세요.';
       guest.disabled = false;
@@ -75,8 +75,17 @@
           <strong>첫걸음</strong>
           <p id="questText" aria-live="polite"></p><button id="talk" type="button">대화 · E</button>
         </section>
+        <button id="inventory-open" type="button">?? ? I</button>
         <button id="help" type="button">조작 안내</button>
       </aside>
+      <dialog id="inventory" aria-labelledby="inventory-title">
+        <form method="dialog" class="inventory-heading">
+          <h2 id="inventory-title">?? ? ????</h2>
+          <button type="submit">??</button>
+        </form>
+        <p id="inventory-note" class="hint"></p>
+        <ul id="inventory-items"></ul>
+      </dialog>
       <div id="target" class="panel target"><b id="targetName"></b><div class="bar"><i id="targetHp" class="hp"></i></div></div>
       <div id="notice" role="status"></div>
       <div id="joy" role="group" aria-label="이동 조이스틱"><div id="knob"></div></div>

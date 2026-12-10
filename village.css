@@ -12,3 +12,12 @@
 .skills{display:flex;gap:5px;left:50%;bottom:max(16px,env(safe-area-inset-bottom));transform:translateX(-50%);padding:5px}.skill{position:relative;width:61px;height:59px;padding:0;overflow:hidden;background:linear-gradient(145deg,#3a5151,#172229)}.skill .icon{font-size:1.28rem;display:block;color:#e8c285;margin-top:-8px}.skill kbd{position:absolute;top:3px;left:4px;font:10px system-ui;color:#e5d5a1}.skill small{display:block;position:absolute;bottom:5px;left:1px;right:1px;font-size:.59rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.skill em{display:none;position:absolute;inset:0;place-items:center;background:linear-gradient(to top,#0c1928e8 var(--cool),#09101d8c var(--cool));font:bold .88rem system-ui;font-style:normal}.skill.cool em{display:grid}
 @media(max-width:690px){.creation-layout{grid-template-columns:minmax(0,1fr)}.preview{min-height:270px}.vitals{width:min(46vw,188px)}.navigator{width:min(37vw,136px)}.map-panel canvas{width:73px;height:73px}.target{top:115px;left:12px;transform:none}.skills{left:auto;right:9px;transform:none}.skill{width:44px;height:48px}.skill small{font-size:.53rem}#joy{width:82px;height:82px;left:10px}#knob{width:34px;height:34px}}
 @media(max-height:530px) and (min-width:691px){.preview{min-height:350px}.creator{padding:12px}.creation-form{gap:6px;padding:12px}.map-panel canvas{width:82px;height:82px}}
+
+#inventory { width: min(90vw, 31rem); max-height: 78vh; color: #fff1cf; background: #201a13; border: 1px solid #b18a4b; border-radius: .8rem; padding: 1rem; }
+#inventory::backdrop { background: rgb(0 0 0 / .58); }
+.inventory-heading { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+.inventory-heading h2 { margin: 0; font-size: 1.2rem; }
+#inventory-items { list-style: none; padding: 0; margin: 0; display: grid; gap: .4rem; }
+#inventory-items li { display: flex; align-items: center; gap: .75rem; border: 1px solid #5b4b31; border-radius: .3rem; padding: .45rem; }
+#inventory-items .item-icon { display: grid; width: 2rem; height: 2rem; flex-shrink: 0; place-items: center; background: #42342a; border-radius: .25rem; }
+#inventory-items small { display: block; color: #d6c5aa; margin-top: .15rem; }

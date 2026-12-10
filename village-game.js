@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { World, START, GUIDE } from './village-world.js?v=hq1';
-import { makeGear } from './village-roster.js?v=hq1';
+import { World, START, GUIDE } from './village-world.js?v=equip1';
+import { attachEquipment, loadEquipment, showInventory } from './village-equipment.js?v=equip1';
 
 const $ = selector => document.querySelector(selector);
 let scene, targetMarker;
@@ -13,6 +13,7 @@ const stick = new THREE.Vector2();
 const velocity = new THREE.Vector2();
 const input = new THREE.Vector2();
 const cameraPosition = new THREE.Vector3();
+const cameraForward = new THREE.Vector3();
 const cameraFocus = new THREE.Vector3();
 const shoulderTarget = new THREE.Vector3();
 const cameraArm = new THREE.Vector3();
@@ -191,6 +192,8 @@ function bindInputs() {
   }
   addEventListener('keydown', e => {
     const key = e.key.toLowerCase();
+    if ($('#inventory').open) return;
+    if (key === 'i' && !e.repeat) $('#inventory-open').click();
     if (key === 'e' && !e.repeat) talk();
     if (/^[1-4]$/.test(key) && !e.repeat) useSkill(Number(key) - 1);
     if (['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(key)) {
@@ -202,6 +205,11 @@ function bindInputs() {
   addEventListener('blur', () => { keys.clear(); resetStick(); drag = null; });
   resetStick();
   slots.forEach((button, i) => button.addEventListener('click', () => useSkill(i)));
+  $('#inventory-open').addEventListener('click', () => {
+    keys.clear();
+    resetStick();
+    $('#inventory').showModal();
+  });
   $('#talk').addEventListener('click', talk);
   $('#help').addEventListener('click', () => say('WASD 또는 조이스틱 이동 · 드래그 시점 · 적 선택 · 1–4 스킬'));
 
@@ -209,13 +217,18 @@ function bindInputs() {
 
 function walk(dt) {
   const right = Number(keys.has('d') || keys.has('arrowright')) - Number(keys.has('a') || keys.has('arrowleft')) + stick.x;
-  const back = Number(keys.has('s') || keys.has('arrowdown')) - Number(keys.has('w') || keys.has('arrowup')) + stick.y;
-  input.set(right, back);
+  const forward = Number(keys.has('w') || keys.has('arrowup')) - Number(keys.has('s') || keys.has('arrowdown')) - stick.y;
+  input.set(right, forward);
   if (input.lengthSq() > 1) input.normalize();
   if (input.lengthSq() < 0.004) input.set(0, 0);
-  const c = Math.cos(yaw), s = Math.sin(yaw);
+  camera.getWorldDirection(cameraForward);
+  cameraForward.y = 0;
+  if (cameraForward.lengthSq() < 1e-6) cameraForward.set(-Math.sin(yaw), 0, -Math.cos(yaw));
+  cameraForward.normalize();
   const sprint = keys.has('shift') || stick.lengthSq() > .72;
-  input.set(input.x * c + input.y * s, -input.x * s + input.y * c).multiplyScalar(sprint ? 6.6 : 3.4);
+  // Camera right is the cross product of forward and world up. Pointer Y increases down the screen.
+  input.set(input.y * cameraForward.x - input.x * cameraForward.z,
+    input.y * cameraForward.z + input.x * cameraForward.x).multiplyScalar(sprint ? 6.6 : 3.4);
   velocity.lerp(input, 1 - Math.exp(-16 * dt));
   if (velocity.lengthSq() < 0.08) {
     player.motion.play('idle');
@@ -469,9 +482,10 @@ export async function enterVillage(selected, model, progress) {
     scene.add(sun, sun.target);
     resize();
     addEventListener('resize', resize);
-    await world.initialize(progress);
+    const [equipment] = await Promise.all([loadEquipment(profile.job.id), world.initialize(progress)]);
     player = world.actor(model, 1.85, profile.job.color);
-    player.root.add(makeGear(profile.job));
+    attachEquipment(player, equipment);
+    showInventory(profile.job.id);
     player.root.rotation.y = yaw;
     if (!world.place(player.root, START.x, START.z)) throw new Error('Starting terrain unavailable');
     for (let i = 0; i < slots.length; i++) {

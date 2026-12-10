@@ -1,5 +1,3 @@
-import * as THREE from 'three';
-
 // IDs and attribute modifiers follow TRACECHART and TCLASSCHART.
 export const races = [
   { id: 0, name: '인간', model: 'public/quality/actors/Character_1087358.glb', stats: [10, 11, 9, 9, 8, 11] },
@@ -40,63 +38,4 @@ export const statNames = ['힘', '민첩', '체력', '지능', '지혜', '정신
 export function buildProfile(name, race, job) {
   const stats = race.stats.map((value, i) => value + job.stats[i]);
   return { name, race, job, stats, maxHp: 55 + stats[2] * 3, maxMp: 20 + stats[5] * 3 };
-}
-
-export function makeGear(job) {
-  const metal = new THREE.MeshStandardMaterial({ color: 0xd5d9d7, roughness: .33, metalness: .42 });
-  const grip = new THREE.MeshStandardMaterial({ color: 0x513b2b, roughness: .9 });
-  const accent = new THREE.MeshStandardMaterial({ color: job.color, roughness: .38, emissive: job.color, emissiveIntensity: .14 });
-  const gear = new THREE.Group();
-
-  function add(parent, geometry, material, position, rotation = 0) {
-    const mesh = new THREE.Mesh(geometry, material);
-    mesh.position.set(...position);
-    mesh.rotation.z = rotation;
-    mesh.castShadow = true;
-    parent.add(mesh);
-    return mesh;
-  }
-
-  if (job.kind === 'sword' || job.kind === 'dagger') {
-    const sword = (x, length, tilt) => {
-      const weapon = new THREE.Group();
-      weapon.position.set(x, .86, .19);
-      weapon.rotation.z = tilt;
-      add(weapon, new THREE.BoxGeometry(.055, length, .023), metal, [0, length / 2, 0]);
-      add(weapon, new THREE.ConeGeometry(.038, .12, 4), metal, [0, length + .05, 0]);
-      add(weapon, new THREE.BoxGeometry(.21, .047, .07), accent, [0, 0, 0]);
-      add(weapon, new THREE.CylinderGeometry(.032, .032, .17, 7), grip, [0, -.09, 0]);
-      gear.add(weapon);
-    };
-    sword(.49, job.kind === 'sword' ? .69 : .28, -.55);
-    if (job.kind === 'dagger') sword(-.49, .28, .55);
-    else {
-      const shield = add(gear, new THREE.CylinderGeometry(.29, .23, .06, 6), accent, [-.47, .98, .18]);
-      shield.rotation.x = Math.PI / 2;
-      add(gear, new THREE.OctahedronGeometry(.11), metal, [-.47, .98, .23]);
-    }
-  } else if (job.kind === 'bow') {
-    add(gear, new THREE.BoxGeometry(.10, .43, .13), grip, [.40, .90, .20], -.22);
-    add(gear, new THREE.TorusGeometry(.34, .035, 6, 22, Math.PI), accent, [.36, 1.07, .30], -.10);
-    add(gear, new THREE.BoxGeometry(.67, .014, .016), metal, [.36, 1.05, .30], -.10);
-  } else {
-    add(gear, new THREE.CylinderGeometry(.032, .042, 1.32, 8), grip, [.47, .79, .12], -.16);
-    add(gear, new THREE.TorusGeometry(.13, .028, 7, 16), metal, [.58, 1.53, .12]);
-    add(gear, new THREE.OctahedronGeometry(.105), accent, [.58, 1.53, .12]);
-  }
-  gear.traverse(mesh => {
-    if (mesh.isMesh) mesh.userData.customGear = true;
-  });
-  return gear;
-}
-
-export function disposeGear(group) {
-  const materials = new Set();
-  group.traverse(mesh => {
-    if (mesh.userData.customGear) {
-      mesh.geometry.dispose();
-      materials.add(mesh.material);
-    }
-  });
-  for (const material of materials) material.dispose();
 }

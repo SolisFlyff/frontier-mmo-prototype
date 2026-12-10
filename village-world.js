@@ -119,7 +119,7 @@ export function rig(gltf, height = 1.85, tint = null) {
   });
   const root = new THREE.Group();
   root.add(visual);
-  return { root, mixer, motion };
+  return { root, visual, mixer, motion };
 }
 
 export class World {
