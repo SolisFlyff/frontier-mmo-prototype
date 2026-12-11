@@ -5,6 +5,7 @@ const {readFileSync}=require('node:fs');
 const {createHash,randomUUID}=require('node:crypto');
 const {WebSocketServer,WebSocket}=require('ws');
 const {playerStore}=require('./frontier-store.cjs');
+const {failSafeStore}=require('./frontier-failsafe.cjs');
 const {staticWeb}=require('./frontier-static.cjs');
 const pathModule=require('node:path');
 
@@ -74,7 +75,7 @@ function makeServer(store,env=process.env){
       res.setHeader('Access-Control-Allow-Headers','Authorization, Content-Type');
       return answer(204);
     }
-    if(req.method==='GET'&&path==='/health')return answer(200,{ok:true,web:true,schema:"FrontierMMO"});
+    if(req.method==='GET'&&path==='/health')return answer(200,{ok:true,web:true,schema:"FrontierMMO",database:store.ready?.()===false?"waiting":"ready"});
     try{
       if(/^\/api\/account\/(login|register)$/.test(path)&&req.method==='POST'){
         if(!limit(req))return answer(429,{error:'rate'});
@@ -110,6 +111,7 @@ function makeServer(store,env=process.env){
       return answer(await store.save(account,player,path.endsWith('/create'))?200:409,{ok:true});
     }catch(error){
       if(error.status)return answer(error.status,{error:error.message});
+      if(error.code==='FRONTIER_DB_WAIT')return answer(503,{error:'storage'});
       console.error('Player storage:',error.code||error.message);
       return answer(503,{error:'storage'});
     }
@@ -138,7 +140,10 @@ function makeServer(store,env=process.env){
         if(joining)return;
         joining=true;
         try{hash=msg.account===true?await store.session(credential):credential;}
-        catch{return ws.close(1011,'storage unavailable');}
+        catch(error){
+          if(error.code!=='FRONTIER_DB_WAIT')return ws.close(1011,'storage unavailable');
+          hash='offline:'+credential;
+        }
         if(!hash||ws.readyState!==WebSocket.OPEN)return ws.close(1008,'invalid session');
         peers.get(hash)?.close(4001,'new connection');
         profile={id,name:msg.name,race:msg.race,job:msg.job};
@@ -184,11 +189,14 @@ function makeServer(store,env=process.env){
 }
 
 if(require.main===module){
-  playerStore().then(store=>{
-    const port=Number(process.env.FRONTIER_PORT||8090),host=process.env.FRONTIER_BIND||'127.0.0.1';
-    const server=makeServer(store);
-    server.on('error',error=>{console.error(error.message);process.exit(1);});
-    server.listen(port,host,()=>console.log('Frontier SQL storage and multiplayer listening on '+host+':'+port));
-  }).catch(error=>{console.error(error.message);process.exit(1);});
+  const port=Number(process.env.FRONTIER_PORT||8090),host=process.env.FRONTIER_BIND||'127.0.0.1';
+  const store=failSafeStore(playerStore);
+  const server=makeServer(store);
+  server.on('error',error=>{console.error('Frontier HTTP:',error.message);process.exitCode=1;});
+  server.on('close',()=>store.stop());
+  server.listen(port,host,()=>{
+    console.log('Frontier web and multiplayer listening on '+host+':'+port);
+    void store.start();
+  });
 }
 module.exports={makeServer};

@@ -1,0 +1,6 @@
+{
+  "trustedConnection": true,
+  "host": "lpc:localhost",
+  "database": "FrontierMMO",
+  "trustServerCertificate": false
+}

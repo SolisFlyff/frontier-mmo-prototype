@@ -9,16 +9,18 @@ if errorlevel 1 (
 )
 set "CONFIG=%LOCALAPPDATA%\Frontier\frontier-server.env"
 if exist "%~dp0server\.env" set "CONFIG=%~dp0server\.env"
-if not exist "%CONFIG%" (
-  echo Create "%CONFIG%" using server\frontier-server.env.example.
-  goto error
+node -e "require('ws')" >nul 2>nul
+if errorlevel 1 (
+  where npm.cmd >nul 2>nul
+  if errorlevel 1 goto error
+  call npm.cmd ci --omit=dev --ignore-scripts --no-audit --no-fund
+  if errorlevel 1 goto error
 )
-where npm.cmd >nul 2>nul
-if errorlevel 1 goto error
-node -e "require('mssql');require('ws');if(process.platform==='win32')require('msnodesqlv8')" >nul 2>nul
-if errorlevel 1 call npm.cmd ci --omit=dev --ignore-scripts --no-audit --no-fund
-if errorlevel 1 goto error
-node --env-file="%CONFIG%" frontier-server.cjs
+if exist "%CONFIG%" (
+  node --env-file="%CONFIG%" frontier-server.cjs
+) else (
+  node frontier-server.cjs
+)
 if errorlevel 1 goto error
 exit /b 0
 :error

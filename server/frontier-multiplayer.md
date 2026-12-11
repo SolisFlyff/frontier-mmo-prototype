@@ -17,3 +17,9 @@
 - 타이틀에서 계정을 만들거나 로그인하면 같은 계정의 캐릭터 목록을 다른 기기에서도 불러올 수 있습니다. 닉네임은 캐릭터 표시용입니다. 게스트는 브라우저별로 유지되며, 이전 Frontier DB의 게스트 저장은 그 브라우저가 처음 불러올 때 이전됩니다.
 - /api/account/register, /api/account/login, /api/account/logout과 /api/character/create, /api/character/load, /api/character/save를 사용합니다. 등록과 로그인은 비밀번호를 검증하고 30일 세션을 발급합니다. 각 세션은 해당 계정만 읽고 쓸 수 있습니다.
 - Accounts, Characters, Inventory, Quests, Guilds는 캐릭터 저장과 같은 트랜잭션에서 갱신됩니다. 전체 장착 외형과 보상 이력은 Characters의 저장 스냅샷에도 보관됩니다.
+
+## SQL 장애 시 동작
+
+기본 접속 설정은 server/db_config.json의 trustedConnection: true이며, 현재 Windows 실행 계정으로 로컬 SQL Server에 연결합니다. TCP SQL 인증은 trustedConnection을 false로 바꾸고 host, port, user를 지정합니다. 비밀번호는 SQL_PASSWORD 환경 변수 또는 커밋하지 않는 환경 파일에 둡니다. 기존 SQL 환경 변수는 JSON 값보다 우선합니다.
+
+웹 서버와 WebSocket이 먼저 시작되고 SQL은 백그라운드에서 연결을 재시도합니다. SQL 대기 중에도 접속과 채팅을 사용할 수 있고, 캐릭터는 같은 브라우저의 localStorage에 계속 저장됩니다. 신규 로그인, 계정 생성, 다른 기기의 이어하기에는 SQL 연결이 필요합니다. 공개 /health의 database 값은 ready 또는 waiting입니다.

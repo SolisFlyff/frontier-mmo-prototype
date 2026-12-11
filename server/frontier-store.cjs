@@ -8,23 +8,28 @@ const token=()=>crypto.randomBytes(32).toString('hex');
 const hash=value=>crypto.createHash('sha256').update(value).digest('hex');
 
 async function playerStore(env=process.env){
-  const integrated=env.SQL_TRUSTED_CONNECTION==='1';
+  const settings=JSON.parse(fs.readFileSync(path.join(__dirname,'db_config.json'),'utf8').replace(/^\uFEFF/,''));
+  const integrated=env.SQL_TRUSTED_CONNECTION!==undefined
+    ?env.SQL_TRUSTED_CONNECTION==='1':settings.trustedConnection!==false;
+  const host=env.SQL_HOST||(integrated?settings.host:(settings.host==='lpc:localhost'?null:settings.host));
   const sql=integrated?require('mssql/msnodesqlv8'):require('mssql');
-  const database=env.SQL_DATABASE||'FrontierMMO';
+  const database=env.SQL_DATABASE||settings.database||'FrontierMMO';
   if(!/^[a-zA-Z0-9_]{1,128}$/.test(database))throw Error('Invalid database name');
   async function connect(db){
-    const config={server:env.SQL_HOST||'127.0.0.1',database:db,user:env.SQL_USER,password:env.SQL_PASSWORD,
-      options:{encrypt:true,trustServerCertificate:env.SQL_TRUST_CERTIFICATE==='1'},
+    const config={server:host||'127.0.0.1',database:db,user:env.SQL_USER||settings.user,password:env.SQL_PASSWORD,
+      options:{encrypt:true,trustServerCertificate:env.SQL_TRUST_CERTIFICATE===undefined?settings.trustServerCertificate===true:env.SQL_TRUST_CERTIFICATE==='1'},
       connectionTimeout:5000,requestTimeout:10000};
-    if(env.SQL_INSTANCE)config.options.instanceName=env.SQL_INSTANCE;
-    else if(env.SQL_PORT)config.port=Number(env.SQL_PORT);
+    const instanceName=env.SQL_INSTANCE||settings.instance;
+    const port=env.SQL_PORT||settings.port;
+    if(instanceName)config.options.instanceName=instanceName;
+    else if(port)config.port=Number(port);
     if(integrated){
-      const instance=env.SQL_HOST||'lpc:localhost';
+      const instance=host||'lpc:localhost';
       if(!/^[a-zA-Z0-9_.:\\,-]+$/.test(instance))throw Error('Invalid trusted SQL instance');
       config.connectionString='Driver={ODBC Driver 17 for SQL Server};Server='+instance+';Database='+db+';Trusted_Connection=Yes;';
     }else if(!config.user||!config.password)throw Error('Set SQL_USER and SQL_PASSWORD.');
     const pool=new sql.ConnectionPool(config);
-    pool.on('error',error=>console.error('SQL pool:',error.code||error.message));
+    pool.on('error',()=>{});
     try{return await pool.connect();}catch(error){await pool.close();throw error;}
   }
   let pool;
@@ -114,7 +119,7 @@ async function playerStore(env=process.env){
     return session;
   }
 
-  return {save,list,authenticate,
+  return {save,list,authenticate,close:()=>pool.close(),onDisconnect:listener=>pool.on('error',listener),
     async session(digest){
       const {recordset}=await pool.request().input('digest',sql.Char(64),digest)
         .query('SELECT AccountId FROM dbo.AccountSessions WHERE TokenDigest=@digest AND ExpiresAt>SYSUTCDATETIME()');
