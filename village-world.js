@@ -1,3 +1,4 @@
+import { actorMaterial, terrainNormal } from './village-render.js?v=impact1';
 import * as THREE from 'three';
 import { GLTFLoader } from './vendor/GLTFLoader.js';
 import { clone } from './vendor/SkeletonUtils.js';
@@ -123,18 +124,20 @@ export function rig(gltf, height = 1.85, tint = null) {
   visual.scale.multiplyScalar(scale);
   groundOffset = -bounds.min.y * scale;
   visual.position.y = groundOffset;
-  visual.traverse(object => {
-    if (object.isMesh) object.castShadow = true;
-    if (object.isSkinnedMesh) object.frustumCulled = false;
-    if (tint && object.isMesh && object.material?.color) {
-      object.material = object.material.clone();
-      object.material.color.lerp(new THREE.Color(tint), 0.22);
-      object.material.userData.profileTint = true;
-    }
+  const flash={value:0}, materials=new Map();
+  const style=source=>{
+    if(!materials.has(source))materials.set(source,actorMaterial(source,tint,flash));
+    return materials.get(source);
+  };
+  visual.traverse(object=>{
+    if(object.isSkinnedMesh)object.frustumCulled=false;
+    if(!object.isMesh)return;
+    object.castShadow=true;
+    object.material=Array.isArray(object.material)?object.material.map(style):style(object.material);
   });
   const root = new THREE.Group();
   root.add(visual);
-  return { root, visual, mixer, motion };
+  return { root, visual, mixer, motion, flash, disposeStyle:()=>{for(const material of materials.values())material.dispose();} };
 }
 
 export class World {
@@ -201,6 +204,11 @@ export class World {
     const heights = Float32Array.from({ length: pos.count }, (_, i) => pos.getY(i));
     mesh.receiveShadow = true;
     if (mesh.material.map) mesh.material.map.anisotropy = 8;
+    if(mesh.material.isMeshStandardMaterial){
+      mesh.material.normalMap=terrainNormal();
+      mesh.material.normalScale.set(.24,.24);
+      mesh.material.roughness=.94;
+    }
     if (field && this.terrain.length) {
       for (const tile of this.terrain) this.scene.remove(tile.scene);
       this.terrain.length = 0;
@@ -265,6 +273,7 @@ export class World {
       record.z = record.root.position.z;
       this.scene.remove(record.root);
       record.mixer.stopAllAction();
+      record.disposeStyle?.();
       record.root = null;
     }
     for (const record of visible) {

@@ -10,7 +10,7 @@ export function combatEffects(scene, tint) {
     ring.position.copy(origin);
     ring.position.y+=.18;
     scene.add(ring);
-    const count=type==='ultimate'?80:type==='area'?50:20;
+    const count=type==='ultimate'?80:type==='area'?50:type==='dash'?11:20;
     const geometry=new THREE.BufferGeometry();
     const data=new Float32Array(count*3);
     const vectors=[];
@@ -26,7 +26,18 @@ export function combatEffects(scene, tint) {
     particles.position.y+=radius?.36:.95;
     particles.frustumCulled=false;
     scene.add(particles);
-    effects.push({ring,particles,data,vectors,span,time:0,life:type==='ultimate'?1.05:.66});
+    let streak;
+    if(type==='level'||type==='slash'){
+      const geo=type==='level'?new THREE.CylinderGeometry(.23,.42,3.4,12,1,true):
+        new THREE.TorusGeometry(.59,.038,7,30,Math.PI*.84);
+      streak=new THREE.Mesh(geo,new THREE.MeshBasicMaterial({color:type==='level'?0xffd35d:0xffead5,
+        transparent:true,depthWrite:false,side:THREE.DoubleSide,blending:THREE.AdditiveBlending}));
+      streak.position.copy(origin);
+      streak.position.y+=type==='level'?1.7:1.05;
+      if(type==='slash')streak.rotation.set(.18,.48,.55);
+      scene.add(streak);
+    }
+    effects.push({ring,particles,streak,data,vectors,span,time:0,life:type==='level'?1.6:type==='ultimate'?1.05:type==='dash'?.26:.59});
   }
   const aura=new THREE.Group();
   for(let i=0;i<3;i++){
@@ -46,7 +57,7 @@ export function combatEffects(scene, tint) {
     for(let i=effects.length-1;i>=0;i--){
       const effect=effects[i], t=(effect.time+=dt)/effect.life;
       if(t>=1){
-        for(const object of [effect.ring,effect.particles]){
+        for(const object of [effect.ring,effect.particles,effect.streak].filter(Boolean)){
           scene.remove(object);object.geometry.dispose();object.material.dispose();
         }
         effects.splice(i,1);continue;
@@ -54,6 +65,7 @@ export function combatEffects(scene, tint) {
       effect.ring.scale.setScalar(Math.max(.1,effect.span*(1-(1-t)**2)));
       effect.ring.material.opacity=(1-t)*.9;
       effect.particles.material.opacity=1-t;
+      if(effect.streak){effect.streak.material.opacity=(1-t)*.8;effect.streak.scale.setScalar(.78+t*.65);}
       effect.vectors.forEach(([x,y,z],j)=>{
         effect.data[j*3]=x*t;effect.data[j*3+1]=y*Math.sin(t*Math.PI);effect.data[j*3+2]=z*t;
       });

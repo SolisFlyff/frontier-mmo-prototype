@@ -131,3 +131,36 @@
 #audio-settings input[type=range]{width:52%}
 @media(max-width:430px) and (orientation:portrait){#skill-list{grid-template-columns:1fr}}
 @media(max-height:510px) and (orientation:landscape){.utility{top:calc(max(8px,env(safe-area-inset-top)) + 87px)}}
+
+
+:root{--panel:#0c1823d9;--border:#8cbac259;--gold:#eed29a;--ink:#edf5f6}
+.panel,#inventory,#quest-dialog,#skill-book,#audio-settings{background:linear-gradient(155deg,#172b3be9,#0b1421df);border-color:#88b8c25c;box-shadow:0 10px 27px #02070ca0,inset 0 1px #a2d6e320;backdrop-filter:blur(9px)}
+.panel button,.utility button,#inventory button,#skill-book button,#audio-settings button,#quest-dialog button{border-color:#85b8c15c;background-color:#192c40;color:#f3e5c7}
+.map-panel canvas,.equipment-tile{border-color:#87b8c260}
+.vitals{border-left:2px solid #c9a765}
+.quest{border-left:2px solid #79c7d3}
+#battle-floats{position:fixed;inset:0;pointer-events:none;z-index:2;overflow:hidden}
+.float-text{position:absolute;transform:translate(-50%,-100%);color:white;white-space:nowrap;font-size:1.04rem;font-weight:900;text-shadow:0 2px 5px #000,0 0 6px #0b1727}
+.float-text.critical{font-size:1.48rem;color:#ffd87a;text-shadow:0 2px 5px #402500,0 0 10px #dd9738}
+.float-text.evade{color:#9bf5ff}.float-text.taken{color:#ff9992}
+.float-text.speech{max-width:min(56vw,240px);white-space:normal;overflow-wrap:anywhere;text-align:center;padding:.27rem .54rem;background:#f0f7ffef;color:#102736;border:1px solid #81bdd2;border-radius:8px;text-shadow:none;font-size:.78rem}
+#level-banner{position:fixed;z-index:4;top:23%;left:50%;transform:translateX(-50%);color:#ffe4ac;text-shadow:0 0 12px #ffbb5c;background:#182436e8;border:1px solid #be9959;border-radius:8px;padding:.63rem 1.25rem;white-space:nowrap}
+#exp-panel{position:fixed;z-index:3;inset:auto 0 0;min-height:17px;padding:0 1rem max(2px,env(safe-area-inset-bottom));display:grid;place-items:center;background:#080e18db;border-top:1px solid #b6dce35c;color:#fff0c6;pointer-events:none}
+#exp-meter{position:absolute;inset:0;overflow:hidden}
+#exp-meter i{display:block;width:var(--xp,0%);height:100%;background:linear-gradient(90deg,#176273,#477f8d,#a27c40);box-shadow:0 0 12px #92f1ff80;transition:width .55s ease-out}
+#exp-label{position:relative;font-size:.66rem;line-height:17px;font-weight:700;text-shadow:0 1px 3px #000}
+#joy,.skills{margin-bottom:18px}
+#chat-panel{position:fixed;z-index:2;left:max(12px,env(safe-area-inset-left));bottom:calc(152px + env(safe-area-inset-bottom));width:clamp(195px,26vw,320px);padding:5px}
+#chat-toggle,.chat-tabs button,#chat-form button{padding:.21rem .43rem;font-size:.66rem;min-height:25px}
+.chat-tabs{display:flex;gap:5px;margin-top:4px}
+.chat-tabs [aria-pressed=true]{border-color:#e2bd77;color:#ffe5a8}
+#chat-log{height:84px;overflow:auto;list-style:none;margin:4px 0;padding:4px;background:#070e1c7a;border-radius:4px;font-size:.71rem;overflow-wrap:anywhere}
+#chat-log .system{color:#acd8e5}
+#chat-log b{color:#f2d084}
+#chat-form{display:flex;gap:4px}
+#chat-entry{width:100%;min-width:0;padding:.28rem .38rem;font-size:.72rem}
+@media(max-height:520px) and (orientation:landscape){
+ #chat-panel{width:clamp(158px,28vw,238px);bottom:calc(131px + env(safe-area-inset-bottom))}
+ #chat-log{height:43px}
+ .utility{left:calc(max(12px,env(safe-area-inset-left)) + min(31vw,190px) + 6px);top:max(12px,env(safe-area-inset-top))}
+}

@@ -1,6 +1,6 @@
-import { questState } from './frontier-quests.js?v=skills1';
+import { questState } from './frontier-quests.js?v=impact1';
 
-import { skillState } from './frontier-skills.js?v=skills1';
+import { skillState } from './frontier-skills.js?v=impact1';
 
 const key = 'frontier.player.v1';
 const schema = 1;

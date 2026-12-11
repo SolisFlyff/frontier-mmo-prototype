@@ -6,11 +6,11 @@
   <link rel="manifest" href="./manifest.json">
   <link rel="icon" href="data:,">
   <title>Frontier — 황혼 평원</title>
-  <link rel="stylesheet" href="./village.css?v=skills1">
+  <link rel="stylesheet" href="./village.css?v=impact1">
   <script type="importmap">{"imports":{"three":"./vendor/three.module.js"}}</script>
   <script type="module">
     const guest = document.getElementById('guest');
-    import('./character-creation.js?v=skills1').then(() => { guest.disabled = false; }).catch(error => {
+    import('./character-creation.js?v=impact1').then(() => { guest.disabled = false; }).catch(error => {
       console.error(error);
       document.getElementById('title-status').textContent = '게임 모듈을 불러오지 못했습니다. 다시 시도해 주세요.';
       guest.disabled = false;
@@ -62,6 +62,23 @@
     <section id="play-screen" class="play" hidden aria-label="황혼 평원">
       <div id="game"></div>
       <div id="nameplates" aria-hidden="true"></div>
+      <div id="battle-floats" aria-hidden="true"></div>
+      <strong id="level-banner" role="status" hidden></strong>
+      <section id="chat-panel" class="panel" aria-label="채팅">
+        <button id="chat-toggle" type="button" aria-expanded="true">채팅</button>
+        <div id="chat-body">
+          <div class="chat-tabs">
+            <button type="button" data-chat-tab="all" aria-pressed="true">전체</button>
+            <button type="button" data-chat-tab="system" aria-pressed="false">전투 / 시스템</button>
+          </div>
+          <ol id="chat-log" aria-live="polite"></ol>
+          <form id="chat-form"><input id="chat-entry" aria-label="채팅 메시지" maxlength="160" placeholder="메시지"><button type="submit">전송</button></form>
+        </div>
+      </section>
+      <div id="exp-panel" aria-label="경험치">
+        <div id="exp-meter" role="progressbar" aria-label="레벨 진행도" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i></i></div>
+        <span id="exp-label"></span>
+      </div>
       <section class="panel vitals" aria-label="캐릭터 상태">
         <div class="name-row"><b id="heroName"></b><span id="heroRole"></span><span id="heroXP">경험치 0 · 0 골드</span><span id="save-status" role="status"></span></div>
         <div class="label"><span>체력</span><span id="hptext"></span></div>

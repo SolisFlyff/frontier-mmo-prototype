@@ -1,6 +1,7 @@
+import { actorMaterial } from './village-render.js?v=impact1';
 import * as THREE from 'three';
-import { loadModel, rig } from './village-world.js?v=skills1';
-import { rewardItem } from './frontier-quests.js?v=skills1';
+import { loadModel, rig } from './village-world.js?v=impact1';
+import { rewardItem } from './frontier-quests.js?v=impact1';
 
 const directory = 'public/quality/equipment/';
 
@@ -59,6 +60,7 @@ export async function loadEquipment(job, worn = defaults[job]) {
 export function attachEquipment(actor, equipment) {
   for (const model of actor.equipment ?? []) {
     model.removeFromParent();
+    for(const material of model.userData.finishMaterials ?? [])material.dispose();
     if (model.name.startsWith('equipment-archer-')) {
       const materials = new Set();
       model.traverse(part => { if (part.isMesh) { part.geometry.dispose(); materials.add(part.material); } });
@@ -78,7 +80,17 @@ export function attachEquipment(actor, equipment) {
     model.name = 'equipment-' + name;
     model.scale.setScalar(scale);
     if (name === 'archer-quiver') { model.position.set(0,.11,.22); model.rotation.z = -.65; }
-    model.traverse(part=>{ if (part.isMesh) part.castShadow=true; });
+    const materials=new Map();
+    const finish=source=>{
+      if(!materials.has(source))materials.set(source,actorMaterial(source,null,actor.flash));
+      return materials.get(source);
+    };
+    model.traverse(part=>{
+      if(!part.isMesh)return;
+      part.castShadow=true;
+      if(gltf)part.material=Array.isArray(part.material)?part.material.map(finish):finish(part.material);
+    });
+    model.userData.finishMaterials=[...materials.values()];
     body.skeleton.bones[bone].add(model);
     actor.equipment.push(model);
   }
