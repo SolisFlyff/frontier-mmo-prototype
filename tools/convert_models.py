@@ -231,7 +231,7 @@ def decompose(matrix):
     return matrix[:3, 3], quat / np.linalg.norm(quat), scale
 
 
-def animate(export, bindings, clip, name):
+def animate(export, bindings, clip, name, retarget=None):
     start, end, bind, tree, keys, rate, reverse = clip
     joints = [nodes for nodes in bindings if len(nodes) == len(bind)]
     if not joints:
@@ -240,6 +240,8 @@ def animate(export, bindings, clip, name):
     seconds = (end - start) * rate / 4800 if np.isfinite(rate) and rate > 0 else (end - start) / 4800
     ticks = np.linspace(start, end, max(2, int(np.ceil(seconds * 30)) + 1))
     poses = np.asarray([matrices(bind, tree, keys, tick) for tick in (ticks[::-1] if reverse else ticks)])
+    if retarget is not None:
+        poses = retarget(poses, bind)
     clock = export.accessor(np.linspace(0, seconds, len(poses)), "SCALAR", bounds=True)
     animation = gl.Animation(name=name, channels=[], samplers=[])
     for nodes in joints:
@@ -261,7 +263,7 @@ def animate(export, bindings, clip, name):
     export.glb.animations.append(animation)
 
 
-def export_model(meshes, textures, animations, parts, actions, name, output):
+def export_model(meshes, textures, animations, parts, actions, name, output, *, retarget=None, native_clips=()):
     export = Export()
     material_ids = {}
     texture_ids = {}
@@ -350,7 +352,8 @@ def export_model(meshes, textures, animations, parts, actions, name, output):
         clip = read_clip(animations, key)
         if clip is not None:
             clip_name = f"{animations.name(key)}_{key}"
-            animate(export, bindings, clip, f"{state}/{clip_name}" if state else clip_name)
+            animate(export, bindings, clip, f"{state}/{clip_name}" if state else clip_name,
+                    retarget=None if key in native_clips else retarget)
     animated = {channel.target.node for anim in export.glb.animations for channel in anim.channels}
     for index in animated:
         node = export.glb.nodes[index]

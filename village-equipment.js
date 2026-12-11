@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { loadModel, rig } from './village-world.js?v=steady1';
+import { loadModel, rig } from './village-world.js?v=combat1';
 
 const directory = 'public/quality/equipment/';
 const defaults = [[9601,9602],[9601,9605],[9603],[9604],[9604],[9604]];
@@ -281,6 +281,12 @@ export async function showInventory(profile, actor, model, vitals) {
     });
     document.getElementById('inventory-open').addEventListener('click',openPreview);
     action.onclick=()=>toggle(current);
+    document.addEventListener('frontier-loot',event=>{
+      const loot=event.detail, stack=items.find(item=>item.id===loot.id);
+      if(stack) stack.count+=loot.count;
+      else items.push({...loot,equipped:false});
+      render();
+    });
     render();
     openPreview();
     const initial=await loadEquipment(job.id,items.filter(item=>item.equipped).map(item=>item.id));

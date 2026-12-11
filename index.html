@@ -6,11 +6,11 @@
   <link rel="manifest" href="./manifest.json">
   <link rel="icon" href="data:,">
   <title>Frontier — 황혼 평원</title>
-  <link rel="stylesheet" href="./village.css?v=steady1">
+  <link rel="stylesheet" href="./village.css?v=combat1">
   <script type="importmap">{"imports":{"three":"./vendor/three.module.js"}}</script>
   <script type="module">
     const guest = document.getElementById('guest');
-    import('./character-creation.js?v=steady1').then(() => { guest.disabled = false; }).catch(error => {
+    import('./character-creation.js?v=combat1').then(() => { guest.disabled = false; }).catch(error => {
       console.error(error);
       document.getElementById('title-status').textContent = '게임 모듈을 불러오지 못했습니다. 다시 시도해 주세요.';
       guest.disabled = false;
@@ -62,7 +62,7 @@
       <div id="game"></div>
       <div id="nameplates" aria-hidden="true"></div>
       <section class="panel vitals" aria-label="캐릭터 상태">
-        <div class="name-row"><b id="heroName"></b><span id="heroRole"></span></div>
+        <div class="name-row"><b id="heroName"></b><span id="heroRole"></span><span id="heroXP">XP 0</span></div>
         <div class="label"><span>체력</span><span id="hptext"></span></div>
         <div class="bar"><i id="hp" class="hp"></i></div>
         <div class="label"><span>마나</span><span id="mptext"></span></div>
@@ -120,11 +120,14 @@
       <div id="target" class="panel target"><b id="targetName"></b><div class="bar"><i id="targetHp" class="hp"></i></div></div>
       <div id="notice" role="status"></div>
       <div id="joy" role="group" aria-label="이동 조이스틱"><div id="knob"></div></div>
-      <div id="skills" class="panel skills" aria-label="스킬 슬롯">
+      <div id="skills" class="skills" aria-label="전투 조작">
         <button type="button" class="skill"><kbd>1</kbd><span class="icon"></span><small></small><em></em></button>
         <button type="button" class="skill"><kbd>2</kbd><span class="icon"></span><small></small><em></em></button>
         <button type="button" class="skill"><kbd>3</kbd><span class="icon"></span><small></small><em></em></button>
         <button type="button" class="skill"><kbd>4</kbd><span class="icon"></span><small></small><em></em></button>
+        <button type="button" id="basic-attack" class="combat-button main-attack" aria-label="기본 공격 F"><span aria-hidden="true">⚔</span><small>공격</small><em></em></button>
+        <button type="button" id="dodge" class="combat-button dash" aria-label="회피 Space"><span aria-hidden="true">↗</span><small>회피</small><em></em></button>
+        <button type="button" id="auto-hunt" class="combat-button auto" aria-label="자동 사냥" aria-pressed="false">AUTO</button>
       </div>
     </section>
   </main>

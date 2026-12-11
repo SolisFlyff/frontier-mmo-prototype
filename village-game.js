@@ -1,7 +1,7 @@
 import * as THREE from 'three';
-import { QuestTrail, updateNameplates } from './village-navigation.js?v=steady1';
-import { World, START, GUIDE } from './village-world.js?v=steady1';
-import { attachEquipment, loadEquipment, showInventory } from './village-equipment.js?v=steady1';
+import { QuestTrail, updateNameplates } from './village-navigation.js?v=combat1';
+import { World, START, GUIDE } from './village-world.js?v=combat1';
+import { attachEquipment, loadEquipment, showInventory } from './village-equipment.js?v=combat1';
 
 const $ = selector => document.querySelector(selector);
 let scene, targetMarker;
@@ -9,6 +9,14 @@ const camera = new THREE.PerspectiveCamera(58, innerWidth / innerHeight, 0.12, 4
 let world, profile, skills, trail;
 const slots = [...document.querySelectorAll('.skill')];
 const ends = [0, 0, 0, 0];
+const combatAim = new THREE.Vector2();
+const dodgeDirection = new THREE.Vector2();
+const turn = new THREE.Quaternion();
+const upAxis = new THREE.Vector3(0,1,0);
+let auto = false, autoSlot = 0, attackUntil = 0, basicUntil = 0;
+let dodgeUntil = 0, dodgeReady = 0, xp = 0;
+const attackButton = $('#basic-attack'), dodgeButton = $('#dodge'), autoButton = $('#auto-hunt');
+const movementKeys = ['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright'];
 const keys = new Set();
 const stick = new THREE.Vector2();
 const velocity = new THREE.Vector2();
@@ -71,8 +79,15 @@ function hud(now) {
   for (let i = 0; i < slots.length; i++) {
     const remaining = Math.max(0, ends[i] - now);
     slots[i].classList.toggle('cool', remaining > 0);
+    slots[i].classList.toggle('short-mana', mp < skills[i].cost);
     slots[i].querySelector('em').textContent = remaining > 0 ? (remaining / 1000).toFixed(1) : '';
     slots[i].style.setProperty('--cool', remaining / (skills[i].cooldown * 1000) * 100 + '%');
+  }
+  for (const [button,end,duration] of [[attackButton,basicUntil,850],[dodgeButton,dodgeReady,2600]]) {
+    const remaining=Math.max(0,end-now);
+    button.classList.toggle('cool',remaining>0);
+    button.style.setProperty('--cool',remaining/duration*100+'%');
+    button.querySelector('em').textContent=remaining ? (remaining/1000).toFixed(1) : '';
   }
   if (now >= notifyUntil) $('#notice').classList.remove('show');
 }
@@ -81,28 +96,38 @@ function distance(a, b) {
   return Math.hypot(a.x - b.x, a.z - b.z);
 }
 
-function useSkill(index) {
-  if (!profile || !player || respawnAt) return;
-  const now = performance.now();
-  const skill = skills[index];
-  if (ends[index] > now) return;
+function face(object,dx,dz,dt) {
+  if (Math.hypot(dx,dz)<.001) return;
+  turn.setFromAxisAngle(upAxis,Math.atan2(dx,dz));
+  object.quaternion.slerp(turn,1-Math.exp(-18*dt));
+}
+
+function reachable(record,range) {
+  return record?.root && record.hostile && !record.defeated &&
+    Math.abs(player.root.position.y-record.root.position.y)<3.5 &&
+    distance(player.root.position,record.root.position)<=range;
+}
+
+function cast(skill,index,now,quiet=false) {
+  if (!profile || !player || respawnAt || now<attackUntil || now<dodgeUntil) return false;
+  if (now<(index<0?basicUntil:ends[index])) return false;
+  if (skill.damage && !reachable(target,skill.range)) {
+    if (!quiet) say(target?.hostile ? '대상이 사거리 밖에 있습니다' : '먼저 적 몬스터를 선택하세요');
+    return false;
+  }
+  if (mp<skill.cost) {
+    if (!quiet) say('마나가 부족합니다');
+    return false;
+  }
+  if (index<0) basicUntil=now+850;
+  else ends[index]=now+skill.cooldown*1000;
+  attackUntil=now+410;
+  mp-=skill.cost;
   if (skill.damage) {
-    if (!target?.root || !target.hostile || target.defeated) {
-      say('먼저 적 몬스터를 선택하세요');
-      return;
-    }
-    if (distance(player.root.position, target.root.position) > skill.range) {
-      say('대상이 사거리 밖에 있습니다');
-      return;
-    }
+    const origin=player.root.position, goal=target.root.position;
+    face(player.root,goal.x-origin.x,goal.z-origin.z,.15);
   }
-  if (mp < skill.cost) {
-    say('기력이 부족합니다');
-    return;
-  }
-  ends[index] = now + skill.cooldown * 1000;
-  mp -= skill.cost;
-  player.motion.play("attack", true);
+  player.motion.play(index<0?'attack':'skill',true);
   if (skill.heal) {
     hp = Math.min(profile.maxHp, hp + skill.heal);
     markAttack(player.root.position, profile.job.color);
@@ -118,7 +143,64 @@ function useSkill(index) {
     markAttack(target.root.position, profile.job.color);
     damage(target, skill.damage);
   }
-  hud(now);
+  return true;
+}
+
+function useSkill(index) {
+  if(skills) cast(skills[index],index,performance.now());
+}
+
+function basicAttack(now,quiet=false) {
+  if (!skills) return false;
+  if (!quiet && (!target?.hostile || target.defeated)) {
+    const nearest=nearestMonster(skills[0].range,true);
+    if(nearest) select(nearest);
+  }
+  return cast({damage:Math.max(6,Math.round(skills[0].damage*.76)),range:skills[0].range,cost:0},-1,now,quiet);
+}
+
+function nearestMonster(radius,practice=false) {
+  let nearest, best=radius;
+  for(const enemy of world.actors) {
+    if(!reachable(enemy,radius) || (!practice && enemy.practice && questStep!==1)) continue;
+    const d=distance(player.root.position,enemy.root.position);
+    if(d<=best){best=d;nearest=enemy;}
+  }
+  return nearest;
+}
+
+function setAuto(enabled) {
+  auto=enabled;
+  autoButton.setAttribute('aria-pressed',String(enabled));
+}
+
+function autoHunt(now) {
+  combatAim.set(0,0);
+  if (!auto || stickPointer!==null || movementKeys.some(key=>keys.has(key)) || now<dodgeUntil ||
+      $('#inventory').open || $('#quest-dialog').open) return;
+  const enemy=nearestMonster(30);
+  if(!enemy) return;
+  if(target!==enemy) select(enemy);
+  const origin=player.root.position,goal=enemy.root.position;
+  if (!reachable(enemy,skills[0].range)) {
+    combatAim.set(goal.x-origin.x,goal.z-origin.z).normalize();
+    return;
+  }
+  for(let step=0;step<skills.length;step++){
+    const index=(autoSlot+step)%skills.length,skill=skills[index];
+    if ((skill.heal && hp>profile.maxHp*.72) || (skill.summon && summon)) continue;
+    if(cast(skill,index,now,true)){autoSlot=(index+1)%skills.length;return;}
+  }
+  basicAttack(now,true);
+}
+
+function dodge(now) {
+  if(!player || respawnAt || now<dodgeReady) return;
+  dodgeDirection.copy(velocity);
+  if(dodgeDirection.lengthSq()<.2) dodgeDirection.set(-Math.sin(yaw),-Math.cos(yaw));
+  dodgeDirection.normalize();
+  dodgeUntil=now+290;
+  dodgeReady=now+2600;
 }
 
 function aim(event) {
@@ -200,7 +282,9 @@ function bindInputs() {
     if (key === 'i' && !e.repeat) $('#inventory-open').click();
     if (key === 'e' && !e.repeat) talk();
     if (/^[1-4]$/.test(key) && !e.repeat) useSkill(Number(key) - 1);
-    if (['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(key)) {
+    if (!e.repeat && e.code==='KeyF') basicAttack(performance.now());
+    if (!e.repeat && e.code==='Space' && e.target===document.body) {e.preventDefault();dodge(performance.now());}
+    if (movementKeys.includes(key) || key==='shift') {
       e.preventDefault();
       keys.add(key);
     }
@@ -209,6 +293,9 @@ function bindInputs() {
   addEventListener('blur', () => { keys.clear(); resetStick(); drag = null; });
   resetStick();
   slots.forEach((button, i) => button.addEventListener('click', () => useSkill(i)));
+  attackButton.addEventListener('click',()=>basicAttack(performance.now()));
+  dodgeButton.addEventListener('click',()=>dodge(performance.now()));
+  autoButton.addEventListener('click',()=>setAuto(!auto));
   $('#inventory-open').addEventListener('click', () => {
     keys.clear();
     resetStick();
@@ -240,7 +327,7 @@ function settlePlayer(dt) {
   if (Math.abs(delta) > .025) p.y = THREE.MathUtils.damp(p.y, playerGround, 18, dt);
 }
 
-function walk(dt) {
+function walk(dt,now) {
   const right = Number(keys.has('d') || keys.has('arrowright')) - Number(keys.has('a') || keys.has('arrowleft')) + stick.x;
   const forward = Number(keys.has('w') || keys.has('arrowup')) - Number(keys.has('s') || keys.has('arrowdown')) - stick.y;
   input.set(right, forward);
@@ -251,7 +338,9 @@ function walk(dt) {
   const sprint = keys.has('shift') || stick.lengthSq() > .72;
   // Camera right is the cross product of forward and world up. Pointer Y increases down the screen.
   input.set(input.x * c - input.y * s, -input.x * s - input.y * c).multiplyScalar(sprint ? 6.6 : 3.4);
-  velocity.lerp(input, 1 - Math.exp(-16 * dt));
+  if (now<dodgeUntil) input.copy(dodgeDirection).multiplyScalar(11);
+  else if(combatAim.lengthSq()) input.copy(combatAim).multiplyScalar(6.6);
+  velocity.lerp(input,1-Math.exp(-(now<dodgeUntil?35:16)*dt));
   if (velocity.lengthSq() < 0.08) {
     player.motion.play('idle');
     return;
@@ -262,32 +351,32 @@ function walk(dt) {
   const limit = Math.max(0.24, dt * 11);
   if (moveOnGround(p, x, z, limit) || moveOnGround(p, x, p.z, limit) ||
       moveOnGround(p, p.x, z, limit)) {
-    // The exported hero models face local +Z. Use actual displacement when
-    // the ground check allows only one component of diagonal movement.
-    const heading = Math.atan2(p.x - previousX, p.z - previousZ);
-    const difference = heading - player.root.rotation.y;
-    player.root.rotation.y += Math.atan2(Math.sin(difference), Math.cos(difference)) * (1 - Math.exp(-18 * dt));
+    face(player.root,p.x-previousX,p.z-previousZ,dt);
     player.motion.play(velocity.lengthSq() > 19 ? 'run' : 'walk');
   }
 }
 
 function enemies(dt) {
   for (const enemy of world.actors) {
-    enemy.motion.update(dt);
+    enemy.motion.update(dt,enemy.speed ?? 0);
+    enemy.speed=0;
     if (!profile || !enemy.hostile || enemy.practice || enemy.defeated || respawnAt) continue;
     const p = enemy.root.position, goal = player.root.position;
     const d = distance(p, goal);
     enemy.cool -= dt;
     if (d < 7 && Math.abs(p.y - goal.y) < 4 && d > 2) {
-      world.place(enemy.root, p.x + (goal.x - p.x) / d * dt * 2.1,
+      face(enemy.root,goal.x-p.x,goal.z-p.z,dt);
+      const moved=world.place(enemy.root, p.x + (goal.x - p.x) / d * dt * 2.1,
         p.z + (goal.z - p.z) / d * dt * 2.1, 0.33);
       enemy.x = p.x;
       enemy.z = p.z;
-      enemy.root.rotation.y = Math.atan2(p.x - goal.x, p.z - goal.z);
-      enemy.motion.play('walk');
+      enemy.speed=moved ? 2.1 : 0;
+      enemy.motion.play(moved ? 'walk' : 'idle');
     } else if (d <= 2 && Math.abs(p.y - goal.y) < 2 && enemy.cool <= 0) {
+      face(enemy.root,goal.x-p.x,goal.z-p.z,.15);
       enemy.cool = 1.8;
       enemy.motion.play('attack', true);
+      if (performance.now()<dodgeUntil) continue;
       hp = Math.max(0, hp - 5);
       if (hp) player.motion.play('hit', true);
       else {
@@ -296,6 +385,7 @@ function enemies(dt) {
         velocity.set(0, 0);
       }
     } else {
+      if(d<=2 && Math.abs(p.y-goal.y)<2) face(enemy.root,goal.x-p.x,goal.z-p.z,dt);
       enemy.motion.play('idle');
     }
   }
@@ -353,7 +443,17 @@ function damage(record, amount) {
     record.motion.play('die', true);
     record.removeAt = performance.now() + Math.min(2200, 1000 * record.motion.duration('die'));
     mp = Math.min(profile.maxMp, mp + 5);
-    if (questStep === 1 && record.practice) advanceQuest(2);
+    if (record.practice) {
+      if(questStep===1) advanceQuest(2);
+    } else {
+      record.respawnAt=performance.now()+18000;
+      const gain=5+(record.level||1)*3;
+      xp+=gain;
+      $('#heroXP').textContent='XP '+xp;
+      document.dispatchEvent(new CustomEvent('frontier-loot',{detail:{id:900001,name:'사냥 전리품',
+        iconUrl:'public/icons/reward.webp',count:1}}));
+      say('경험치 +'+gain+' · 사냥 전리품 +1');
+    }
   } else {
     record.motion.play("hit", true);
   }
@@ -472,16 +572,28 @@ function frame(now) {
     cameraReady = false;
     say('기지에서 다시 일어났습니다');
   }
-  if (!respawnAt && !mobilePortrait()) walk(dt);
+  if (!respawnAt && !mobilePortrait()) {
+    autoHunt(now);
+    if (!$('#inventory').open && !$('#quest-dialog').open) walk(dt,now);
+  }
   settlePlayer(dt);
   if (now >= layoutTimer) {
-    world.updateActors(player.root.position, target);
+    for(const record of world.records) {
+      if(!record.respawnAt || record.respawnAt>now || record.root) continue;
+      record.respawnAt=0;
+      record.defeated=false;
+      record.hp=record.max;
+      record.x=record.home.x;
+      record.z=record.home.z;
+    }
+    world.updateActors(player.root.position,target);
     minimap();
     world.considerField(player.root.position, () => say('필드 일부를 불러오지 못했습니다'));
     layoutTimer = now + 250;
   }
   enemies(dt);
-  player.motion.update(dt);
+  const lift=now<dodgeUntil ? .18*Math.sin(Math.PI*(dodgeUntil-now)/290) : 0;
+  player.motion.update(dt,velocity.length(),lift);
   mp = Math.min(profile.maxMp, mp + dt * 1.35);
   summonFrame(dt, now);
   if (target && (!target.root || target.defeated)) select(null);

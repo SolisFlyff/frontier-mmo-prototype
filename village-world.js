@@ -81,24 +81,37 @@ export function rig(gltf, height = 1.85, tint = null) {
     if (!actions.has(role)) actions.set(role, mixer.clipAction(clip));
   }
   const idle = actions.get('idle') || (gltf.animations[0] ? mixer.clipAction(gltf.animations[0]) : null);
-  let action = idle, lock = 0;
+  let action = idle, lock = 0, pace = 1, bounce = 0, phase = 0;
+  let groundOffset = 0;
   if (idle) {
     idle.play();
     mixer.update(0);
   }
   const motion = {
     play(role, once = false) {
-      const next = actions.get(role) || (!once && role === 'run' ? actions.get('walk') : null) || (!once ? idle : null);
-      if (!next || (!once && lock > 0) || (next === action && !once)) return;
+      const next = actions.get(role) || (role === 'skill' ? actions.get('attack') : null) ||
+        (!once && role === 'run' ? actions.get('walk') : null) || (!once ? idle : null);
+      if (lock > 0 && (!once || (next === action && role !== 'die'))) return;
+      if (!next || (next === action && !once)) return;
       next.reset().setEffectiveWeight(1).setEffectiveTimeScale(1)
         .setLoop(once ? THREE.LoopOnce : THREE.LoopRepeat, once ? 1 : Infinity);
       next.clampWhenFinished = once;
       next.play();
-      if (action && next !== action) next.crossFadeFrom(action, once ? .10 : .20, true);
+      if (action && next !== action) action.crossFadeTo(next, .2, true);
       action = next;
       if (once) lock = Math.max(.13, next.getClip().duration - .08);
     },
-    update(dt) { lock = Math.max(0, lock - dt); mixer.update(dt); },
+    update(dt, speed = 0, lift = 0) {
+      lock = Math.max(0, lock - dt);
+      const gait = action === actions.get('run') ? 6.6 : action === actions.get('walk') ? 3.4 : 0;
+      const stride = gait ? THREE.MathUtils.clamp(speed / gait, .72, 1.42) : 1;
+      pace = THREE.MathUtils.damp(pace, stride, 10, dt);
+      if (gait) action.timeScale = pace;
+      phase += dt * (gait === 6.6 ? 18 : 13) * pace;
+      bounce = THREE.MathUtils.damp(bounce, gait && speed > .3 ? .026 : 0, 12, dt);
+      visual.position.y = groundOffset + lift + bounce * (1 - Math.cos(phase)) * .5;
+      mixer.update(dt);
+    },
     duration(role) { return actions.get(role)?.getClip().duration ?? .45; },
   };
   visual.updateMatrixWorld(true);
@@ -108,7 +121,8 @@ export function rig(gltf, height = 1.85, tint = null) {
   if (!Number.isFinite(size) || size <= 0) throw new Error('Invalid actor bounds');
   const scale = height / size;
   visual.scale.multiplyScalar(scale);
-  visual.position.y -= bounds.min.y * scale;
+  groundOffset = -bounds.min.y * scale;
+  visual.position.y = groundOffset;
   visual.traverse(object => {
     if (object.isMesh) object.castShadow = true;
     if (object.isSkinnedMesh) object.frustumCulled = false;
@@ -269,6 +283,7 @@ export class World {
       if (record.root) continue;
       const options = record.hostile ? this.monsters : this.characters;
       Object.assign(record, this.actor(options[record.variant % options.length], record.hostile ? 1.8 : 1.85));
+      record.home ??= {x:record.x,z:record.z};
       this.place(record.root, record.x, record.z);
       record.root.rotation.y = -(record.direction || 0);
       record.root.userData.record = record;
