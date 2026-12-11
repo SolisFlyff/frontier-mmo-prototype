@@ -1,3 +1,5 @@
+import { questState } from './frontier-quests.js?v=story1';
+
 const key = 'frontier.player.v1';
 const schema = 1;
 const limit = 5_000_000_000;
@@ -15,7 +17,7 @@ function normalize(value) {
   return {
     version:schema,id:value.id,name:value.name,race:value.race,job:value.job,
     updatedAt:value.updatedAt,xp:count(value.xp),gold:count(value.gold),
-    quest:[0,1,2].includes(value.quest) ? value.quest : 0,
+    quest:questState(value.quest),
     hp:finite(value.hp) ? Math.max(0,value.hp) : null,
     mp:finite(value.mp) ? Math.max(0,value.mp) : null,
     position:p && finite(p.x) && finite(p.z) && Math.abs(p.x)<100000 && Math.abs(p.z)<100000 ?

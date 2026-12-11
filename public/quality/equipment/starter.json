@@ -5,7 +5,7 @@
       "slot": 0,
       "count": 1,
       "id": 9601,
-      "name": "훈련용 검",
+      "name": "새벽벼리 장검",
       "level": 1,
       "durability": 1800,
       "minAttack": 21,
@@ -16,15 +16,14 @@
       "magicDefense": 0,
       "block": 0,
       "iconUrl": "public/icons/sword.webp",
-      "iconFrame": 88,
-      "iconSource": "4story-atlas-category"
+      "description": "여명의 요새에서 평원 순찰대에 지급하는 새벽벼리 장검입니다."
     },
     {
       "bag": 254,
       "slot": 1,
       "count": 1,
       "id": 9602,
-      "name": "훈련용 방패",
+      "name": "해맞이 방패",
       "level": 1,
       "durability": 1800,
       "minAttack": 0,
@@ -35,15 +34,14 @@
       "magicDefense": 0,
       "block": 30,
       "iconUrl": "public/icons/shield.webp",
-      "iconFrame": 239,
-      "iconSource": "4story-atlas-category"
+      "description": "여명의 요새에서 평원 순찰대에 지급하는 해맞이 방패입니다."
     },
     {
       "bag": 254,
       "slot": 2,
       "count": 1,
       "id": 9603,
-      "name": "훈련용 석궁",
+      "name": "바람매듭 활",
       "level": 1,
       "durability": 1800,
       "minAttack": 29,
@@ -54,15 +52,14 @@
       "magicDefense": 0,
       "block": 0,
       "iconUrl": "public/icons/crossbow.webp",
-      "iconFrame": 136,
-      "iconSource": "4story-atlas-category"
+      "description": "여명의 요새에서 평원 순찰대에 지급하는 바람매듭 활입니다."
     },
     {
       "bag": 254,
       "slot": 3,
       "count": 1,
       "id": 9606,
-      "name": "신병의 사슬 투구",
+      "name": "노을사슬 투구",
       "level": 1,
       "durability": 360,
       "minAttack": 0,
@@ -73,15 +70,14 @@
       "magicDefense": 3,
       "block": 0,
       "iconUrl": "public/icons/helm-chain.webp",
-      "iconFrame": 527,
-      "iconSource": "4story-atlas-category"
+      "description": "여명의 요새에서 평원 순찰대에 지급하는 노을사슬 투구입니다."
     },
     {
       "bag": 254,
       "slot": 4,
       "count": 1,
       "id": 28746,
-      "name": "개척자의 망토",
+      "name": "해뜰녘 순찰 망토",
       "level": 1,
       "durability": 954,
       "minAttack": 0,
@@ -92,15 +88,14 @@
       "magicDefense": 5,
       "block": 0,
       "iconUrl": "public/icons/cloak.svg",
-      "iconFrame": 1634,
-      "iconSource": "frontier-fallback"
+      "description": "여명의 요새에서 평원 순찰대에 지급하는 해뜰녘 순찰 망토입니다."
     },
     {
       "bag": 254,
       "slot": 5,
       "count": 1,
       "id": 9607,
-      "name": "신병의 사슬 상의",
+      "name": "노을사슬 상의",
       "level": 1,
       "durability": 360,
       "minAttack": 0,
@@ -111,15 +106,14 @@
       "magicDefense": 4,
       "block": 0,
       "iconUrl": "public/icons/chest-chain.webp",
-      "iconFrame": 536,
-      "iconSource": "4story-atlas-category"
+      "description": "여명의 요새에서 평원 순찰대에 지급하는 노을사슬 상의입니다."
     },
     {
       "bag": 254,
       "slot": 6,
       "count": 1,
       "id": 9608,
-      "name": "신병의 사슬 바지",
+      "name": "노을사슬 바지",
       "level": 1,
       "durability": 360,
       "minAttack": 0,
@@ -130,15 +124,14 @@
       "magicDefense": 3,
       "block": 0,
       "iconUrl": "public/icons/legs-chain.webp",
-      "iconFrame": 545,
-      "iconSource": "4story-atlas-category"
+      "description": "여명의 요새에서 평원 순찰대에 지급하는 노을사슬 바지입니다."
     },
     {
       "bag": 254,
       "slot": 7,
       "count": 1,
       "id": 9610,
-      "name": "신병의 사슬 장화",
+      "name": "노을사슬 장화",
       "level": 1,
       "durability": 360,
       "minAttack": 0,
@@ -149,15 +142,14 @@
       "magicDefense": 2,
       "block": 0,
       "iconUrl": "public/icons/boots-chain.webp",
-      "iconFrame": 563,
-      "iconSource": "4story-atlas-category"
+      "description": "여명의 요새에서 평원 순찰대에 지급하는 노을사슬 장화입니다."
     },
     {
       "bag": 254,
       "slot": 8,
       "count": 1,
       "id": 9609,
-      "name": "신병의 사슬 장갑",
+      "name": "노을사슬 장갑",
       "level": 1,
       "durability": 360,
       "minAttack": 0,
@@ -168,15 +160,14 @@
       "magicDefense": 1,
       "block": 0,
       "iconUrl": "public/icons/gloves-chain.webp",
-      "iconFrame": 554,
-      "iconSource": "4story-atlas-category"
+      "description": "여명의 요새에서 평원 순찰대에 지급하는 노을사슬 장갑입니다."
     },
     {
       "bag": 255,
       "slot": 1,
       "count": 200,
       "id": 8402,
-      "name": "석궁 화살",
+      "name": "갈대깃 화살",
       "level": 1,
       "durability": 0,
       "minAttack": 0,
@@ -187,12 +178,11 @@
       "magicDefense": 0,
       "block": 0,
       "iconUrl": "public/icons/bolt.webp",
-      "iconFrame": 24,
-      "iconSource": "4story-atlas-category"
+      "description": "여명의 요새에서 평원 순찰대에 지급하는 갈대깃 화살입니다."
     },
     {
       "id": 501,
-      "name": "사냥 도끼",
+      "name": "바람벼리 도끼",
       "level": 1,
       "durability": 1800,
       "minAttack": 31,
@@ -202,8 +192,7 @@
       "count": 1,
       "gear": true,
       "iconUrl": "public/icons/axe.webp",
-      "iconFrame": 93,
-      "iconSource": "4story-atlas-category"
+      "description": "여명의 요새에서 평원 순찰대에 지급하는 바람벼리 도끼입니다."
     }
   ],
   [
@@ -212,7 +201,7 @@
       "slot": 0,
       "count": 1,
       "id": 9601,
-      "name": "훈련용 검",
+      "name": "새벽벼리 장검",
       "level": 1,
       "durability": 1800,
       "minAttack": 21,
@@ -223,15 +212,14 @@
       "magicDefense": 0,
       "block": 0,
       "iconUrl": "public/icons/sword.webp",
-      "iconFrame": 88,
-      "iconSource": "4story-atlas-category"
+      "description": "여명의 요새에서 평원 순찰대에 지급하는 새벽벼리 장검입니다."
     },
     {
       "bag": 254,
       "slot": 1,
       "count": 1,
       "id": 9605,
-      "name": "훈련용 단검",
+      "name": "그늘벼리 단검",
       "level": 1,
       "durability": 1800,
       "minAttack": 5,
@@ -242,15 +230,14 @@
       "magicDefense": 0,
       "block": 0,
       "iconUrl": "public/icons/dagger.webp",
-      "iconFrame": 130,
-      "iconSource": "4story-atlas-category"
+      "description": "여명의 요새에서 평원 순찰대에 지급하는 그늘벼리 단검입니다."
     },
     {
       "bag": 254,
       "slot": 2,
       "count": 1,
       "id": 9603,
-      "name": "훈련용 석궁",
+      "name": "바람매듭 활",
       "level": 1,
       "durability": 1800,
       "minAttack": 29,
@@ -261,15 +248,14 @@
       "magicDefense": 0,
       "block": 0,
       "iconUrl": "public/icons/crossbow.webp",
-      "iconFrame": 136,
-      "iconSource": "4story-atlas-category"
+      "description": "여명의 요새에서 평원 순찰대에 지급하는 바람매듭 활입니다."
     },
     {
       "bag": 254,
       "slot": 3,
       "count": 1,
       "id": 9616,
-      "name": "신병의 강화 가죽 투구",
+      "name": "갈대가죽 투구",
       "level": 1,
       "durability": 360,
       "minAttack": 0,
@@ -280,15 +266,14 @@
       "magicDefense": 3,
       "block": 0,
       "iconUrl": "public/icons/helm-leather.webp",
-      "iconFrame": 480,
-      "iconSource": "4story-atlas-category"
+      "description": "여명의 요새에서 평원 순찰대에 지급하는 갈대가죽 투구입니다."
     },
     {
       "bag": 254,
       "slot": 4,
       "count": 1,
       "id": 28746,
-      "name": "개척자의 망토",
+      "name": "해뜰녘 순찰 망토",
       "level": 1,
       "durability": 954,
       "minAttack": 0,
@@ -299,15 +284,14 @@
       "magicDefense": 5,
       "block": 0,
       "iconUrl": "public/icons/cloak.svg",
-      "iconFrame": 1634,
-      "iconSource": "frontier-fallback"
+      "description": "여명의 요새에서 평원 순찰대에 지급하는 해뜰녘 순찰 망토입니다."
     },
     {
       "bag": 254,
       "slot": 5,
       "count": 1,
       "id": 9617,
-      "name": "신병의 강화 가죽 상의",
+      "name": "갈대가죽 상의",
       "level": 1,
       "durability": 360,
       "minAttack": 0,
@@ -318,15 +302,14 @@
       "magicDefense": 4,
       "block": 0,
       "iconUrl": "public/icons/chest-leather.webp",
-      "iconFrame": 489,
-      "iconSource": "4story-atlas-category"
+      "description": "여명의 요새에서 평원 순찰대에 지급하는 갈대가죽 상의입니다."
     },
     {
       "bag": 254,
       "slot": 6,
       "count": 1,
       "id": 9618,
-      "name": "신병의 강화 가죽 바지",
+      "name": "갈대가죽 바지",
       "level": 1,
       "durability": 360,
       "minAttack": 0,
@@ -337,15 +320,14 @@
       "magicDefense": 4,
       "block": 0,
       "iconUrl": "public/icons/legs-leather.webp",
-      "iconFrame": 498,
-      "iconSource": "4story-atlas-category"
+      "description": "여명의 요새에서 평원 순찰대에 지급하는 갈대가죽 바지입니다."
     },
     {
       "bag": 254,
       "slot": 7,
       "count": 1,
       "id": 9620,
-      "name": "신병의 강화 가죽 장화",
+      "name": "갈대가죽 장화",
       "level": 1,
       "durability": 360,
       "minAttack": 0,
@@ -356,15 +338,14 @@
       "magicDefense": 2,
       "block": 0,
       "iconUrl": "public/icons/boots-leather.webp",
-      "iconFrame": 516,
-      "iconSource": "4story-atlas-category"
+      "description": "여명의 요새에서 평원 순찰대에 지급하는 갈대가죽 장화입니다."
     },
     {
       "bag": 254,
       "slot": 8,
       "count": 1,
       "id": 9619,
-      "name": "신병의 강화 가죽 장갑",
+      "name": "갈대가죽 장갑",
       "level": 1,
       "durability": 360,
       "minAttack": 0,
@@ -375,15 +356,14 @@
       "magicDefense": 1,
       "block": 0,
       "iconUrl": "public/icons/gloves-leather.webp",
-      "iconFrame": 507,
-      "iconSource": "4story-atlas-category"
+      "description": "여명의 요새에서 평원 순찰대에 지급하는 갈대가죽 장갑입니다."
     },
     {
       "bag": 255,
       "slot": 1,
       "count": 200,
       "id": 8402,
-      "name": "석궁 화살",
+      "name": "갈대깃 화살",
       "level": 1,
       "durability": 0,
       "minAttack": 0,
@@ -394,15 +374,14 @@
       "magicDefense": 0,
       "block": 0,
       "iconUrl": "public/icons/bolt.webp",
-      "iconFrame": 24,
-      "iconSource": "4story-atlas-category"
+      "description": "여명의 요새에서 평원 순찰대에 지급하는 갈대깃 화살입니다."
     },
     {
       "bag": 255,
       "slot": 2,
       "count": 1,
       "id": 18148,
-      "name": "5레벨 달성 보상",
+      "name": "요새 입문 기념함",
       "level": 5,
       "durability": 0,
       "minAttack": 0,
@@ -413,8 +392,7 @@
       "magicDefense": 0,
       "block": 0,
       "iconUrl": "public/icons/reward.webp",
-      "iconFrame": 57,
-      "iconSource": "4story-atlas-category"
+      "description": "여명의 요새에서 평원 순찰대에 지급하는 요새 입문 기념함입니다."
     }
   ],
   [
@@ -423,7 +401,7 @@
       "slot": 0,
       "count": 1,
       "id": 9601,
-      "name": "훈련용 검",
+      "name": "새벽벼리 장검",
       "level": 1,
       "durability": 1800,
       "minAttack": 21,
@@ -434,15 +412,14 @@
       "magicDefense": 0,
       "block": 0,
       "iconUrl": "public/icons/sword.webp",
-      "iconFrame": 88,
-      "iconSource": "4story-atlas-category"
+      "description": "여명의 요새에서 평원 순찰대에 지급하는 새벽벼리 장검입니다."
     },
     {
       "bag": 254,
       "slot": 1,
       "count": 1,
       "id": 9605,
-      "name": "훈련용 단검",
+      "name": "그늘벼리 단검",
       "level": 1,
       "durability": 1800,
       "minAttack": 5,
@@ -453,15 +430,14 @@
       "magicDefense": 0,
       "block": 0,
       "iconUrl": "public/icons/dagger.webp",
-      "iconFrame": 130,
-      "iconSource": "4story-atlas-category"
+      "description": "여명의 요새에서 평원 순찰대에 지급하는 그늘벼리 단검입니다."
     },
     {
       "bag": 254,
       "slot": 2,
       "count": 1,
       "id": 9603,
-      "name": "훈련용 석궁",
+      "name": "바람매듭 활",
       "level": 1,
       "durability": 1800,
       "minAttack": 29,
@@ -472,15 +448,14 @@
       "magicDefense": 0,
       "block": 0,
       "iconUrl": "public/icons/crossbow.webp",
-      "iconFrame": 136,
-      "iconSource": "4story-atlas-category"
+      "description": "여명의 요새에서 평원 순찰대에 지급하는 바람매듭 활입니다."
     },
     {
       "bag": 254,
       "slot": 3,
       "count": 1,
       "id": 9606,
-      "name": "신병의 사슬 투구",
+      "name": "노을사슬 투구",
       "level": 1,
       "durability": 360,
       "minAttack": 0,
@@ -491,15 +466,14 @@
       "magicDefense": 3,
       "block": 0,
       "iconUrl": "public/icons/helm-chain.webp",
-      "iconFrame": 527,
-      "iconSource": "4story-atlas-category"
+      "description": "여명의 요새에서 평원 순찰대에 지급하는 노을사슬 투구입니다."
     },
     {
       "bag": 254,
       "slot": 4,
       "count": 1,
       "id": 28746,
-      "name": "개척자의 망토",
+      "name": "해뜰녘 순찰 망토",
       "level": 1,
       "durability": 954,
       "minAttack": 0,
@@ -510,15 +484,14 @@
       "magicDefense": 5,
       "block": 0,
       "iconUrl": "public/icons/cloak.svg",
-      "iconFrame": 1634,
-      "iconSource": "frontier-fallback"
+      "description": "여명의 요새에서 평원 순찰대에 지급하는 해뜰녘 순찰 망토입니다."
     },
     {
       "bag": 254,
       "slot": 5,
       "count": 1,
       "id": 9607,
-      "name": "신병의 사슬 상의",
+      "name": "노을사슬 상의",
       "level": 1,
       "durability": 360,
       "minAttack": 0,
@@ -529,15 +502,14 @@
       "magicDefense": 4,
       "block": 0,
       "iconUrl": "public/icons/chest-chain.webp",
-      "iconFrame": 536,
-      "iconSource": "4story-atlas-category"
+      "description": "여명의 요새에서 평원 순찰대에 지급하는 노을사슬 상의입니다."
     },
     {
       "bag": 254,
       "slot": 6,
       "count": 1,
       "id": 9608,
-      "name": "신병의 사슬 바지",
+      "name": "노을사슬 바지",
       "level": 1,
       "durability": 360,
       "minAttack": 0,
@@ -548,15 +520,14 @@
       "magicDefense": 3,
       "block": 0,
       "iconUrl": "public/icons/legs-chain.webp",
-      "iconFrame": 545,
-      "iconSource": "4story-atlas-category"
+      "description": "여명의 요새에서 평원 순찰대에 지급하는 노을사슬 바지입니다."
     },
     {
       "bag": 254,
       "slot": 7,
       "count": 1,
       "id": 9610,
-      "name": "신병의 사슬 장화",
+      "name": "노을사슬 장화",
       "level": 1,
       "durability": 360,
       "minAttack": 0,
@@ -567,15 +538,14 @@
       "magicDefense": 2,
       "block": 0,
       "iconUrl": "public/icons/boots-chain.webp",
-      "iconFrame": 563,
-      "iconSource": "4story-atlas-category"
+      "description": "여명의 요새에서 평원 순찰대에 지급하는 노을사슬 장화입니다."
     },
     {
       "bag": 254,
       "slot": 8,
       "count": 1,
       "id": 9609,
-      "name": "신병의 사슬 장갑",
+      "name": "노을사슬 장갑",
       "level": 1,
       "durability": 360,
       "minAttack": 0,
@@ -586,15 +556,14 @@
       "magicDefense": 1,
       "block": 0,
       "iconUrl": "public/icons/gloves-chain.webp",
-      "iconFrame": 554,
-      "iconSource": "4story-atlas-category"
+      "description": "여명의 요새에서 평원 순찰대에 지급하는 노을사슬 장갑입니다."
     },
     {
       "bag": 255,
       "slot": 1,
       "count": 200,
       "id": 8402,
-      "name": "석궁 화살",
+      "name": "갈대깃 화살",
       "level": 1,
       "durability": 0,
       "minAttack": 0,
@@ -605,15 +574,14 @@
       "magicDefense": 0,
       "block": 0,
       "iconUrl": "public/icons/bolt.webp",
-      "iconFrame": 24,
-      "iconSource": "4story-atlas-category"
+      "description": "여명의 요새에서 평원 순찰대에 지급하는 갈대깃 화살입니다."
     },
     {
       "bag": 255,
       "slot": 2,
       "count": 1,
       "id": 18148,
-      "name": "5레벨 달성 보상",
+      "name": "요새 입문 기념함",
       "level": 5,
       "durability": 0,
       "minAttack": 0,
@@ -624,8 +592,7 @@
       "magicDefense": 0,
       "block": 0,
       "iconUrl": "public/icons/reward.webp",
-      "iconFrame": 57,
-      "iconSource": "4story-atlas-category"
+      "description": "여명의 요새에서 평원 순찰대에 지급하는 요새 입문 기념함입니다."
     }
   ],
   [
@@ -634,7 +601,7 @@
       "slot": 0,
       "count": 1,
       "id": 9604,
-      "name": "훈련용 마법봉",
+      "name": "노을결 지팡이",
       "level": 1,
       "durability": 1800,
       "minAttack": 0,
@@ -645,15 +612,14 @@
       "magicDefense": 0,
       "block": 0,
       "iconUrl": "public/icons/wand.webp",
-      "iconFrame": 146,
-      "iconSource": "4story-atlas-category"
+      "description": "여명의 요새에서 평원 순찰대에 지급하는 노을결 지팡이입니다."
     },
     {
       "bag": 254,
       "slot": 3,
       "count": 1,
       "id": 9611,
-      "name": "신병의 직조 투구",
+      "name": "새벽실 투구",
       "level": 1,
       "durability": 360,
       "minAttack": 0,
@@ -664,15 +630,14 @@
       "magicDefense": 4,
       "block": 0,
       "iconUrl": "public/icons/helm-cloth.webp",
-      "iconFrame": 364,
-      "iconSource": "4story-atlas-category"
+      "description": "여명의 요새에서 평원 순찰대에 지급하는 새벽실 투구입니다."
     },
     {
       "bag": 254,
       "slot": 5,
       "count": 1,
       "id": 9612,
-      "name": "신병의 직조 상의",
+      "name": "새벽실 상의",
       "level": 1,
       "durability": 360,
       "minAttack": 0,
@@ -683,15 +648,14 @@
       "magicDefense": 7,
       "block": 0,
       "iconUrl": "public/icons/chest-cloth.webp",
-      "iconFrame": 373,
-      "iconSource": "4story-atlas-category"
+      "description": "여명의 요새에서 평원 순찰대에 지급하는 새벽실 상의입니다."
     },
     {
       "bag": 254,
       "slot": 6,
       "count": 1,
       "id": 9613,
-      "name": "신병의 직조 바지",
+      "name": "새벽실 바지",
       "level": 1,
       "durability": 360,
       "minAttack": 0,
@@ -702,15 +666,14 @@
       "magicDefense": 6,
       "block": 0,
       "iconUrl": "public/icons/legs-cloth.webp",
-      "iconFrame": 382,
-      "iconSource": "4story-atlas-category"
+      "description": "여명의 요새에서 평원 순찰대에 지급하는 새벽실 바지입니다."
     },
     {
       "bag": 254,
       "slot": 7,
       "count": 1,
       "id": 9615,
-      "name": "신병의 직조 장화",
+      "name": "새벽실 장화",
       "level": 1,
       "durability": 360,
       "minAttack": 0,
@@ -721,15 +684,14 @@
       "magicDefense": 3,
       "block": 0,
       "iconUrl": "public/icons/boots-cloth.webp",
-      "iconFrame": 400,
-      "iconSource": "4story-atlas-category"
+      "description": "여명의 요새에서 평원 순찰대에 지급하는 새벽실 장화입니다."
     },
     {
       "bag": 254,
       "slot": 8,
       "count": 1,
       "id": 9614,
-      "name": "신병의 직조 장갑",
+      "name": "새벽실 장갑",
       "level": 1,
       "durability": 360,
       "minAttack": 0,
@@ -740,15 +702,14 @@
       "magicDefense": 2,
       "block": 0,
       "iconUrl": "public/icons/gloves-cloth.webp",
-      "iconFrame": 391,
-      "iconSource": "4story-atlas-category"
+      "description": "여명의 요새에서 평원 순찰대에 지급하는 새벽실 장갑입니다."
     },
     {
       "bag": 255,
       "slot": 2,
       "count": 1,
       "id": 18148,
-      "name": "5레벨 달성 보상",
+      "name": "요새 입문 기념함",
       "level": 5,
       "durability": 0,
       "minAttack": 0,
@@ -759,15 +720,14 @@
       "magicDefense": 0,
       "block": 0,
       "iconUrl": "public/icons/reward.webp",
-      "iconFrame": 57,
-      "iconSource": "4story-atlas-category"
+      "description": "여명의 요새에서 평원 순찰대에 지급하는 요새 입문 기념함입니다."
     },
     {
       "bag": 255,
       "slot": 4,
       "count": 1,
       "id": 28746,
-      "name": "개척자의 망토",
+      "name": "해뜰녘 순찰 망토",
       "level": 1,
       "durability": 954,
       "minAttack": 0,
@@ -778,8 +738,7 @@
       "magicDefense": 5,
       "block": 0,
       "iconUrl": "public/icons/cloak.svg",
-      "iconFrame": 1634,
-      "iconSource": "frontier-fallback"
+      "description": "여명의 요새에서 평원 순찰대에 지급하는 해뜰녘 순찰 망토입니다."
     }
   ],
   [
@@ -788,7 +747,7 @@
       "slot": 0,
       "count": 1,
       "id": 9604,
-      "name": "훈련용 마법봉",
+      "name": "노을결 지팡이",
       "level": 1,
       "durability": 1800,
       "minAttack": 0,
@@ -799,15 +758,14 @@
       "magicDefense": 0,
       "block": 0,
       "iconUrl": "public/icons/wand.webp",
-      "iconFrame": 146,
-      "iconSource": "4story-atlas-category"
+      "description": "여명의 요새에서 평원 순찰대에 지급하는 노을결 지팡이입니다."
     },
     {
       "bag": 254,
       "slot": 3,
       "count": 1,
       "id": 9611,
-      "name": "신병의 직조 투구",
+      "name": "새벽실 투구",
       "level": 1,
       "durability": 360,
       "minAttack": 0,
@@ -818,15 +776,14 @@
       "magicDefense": 4,
       "block": 0,
       "iconUrl": "public/icons/helm-cloth.webp",
-      "iconFrame": 364,
-      "iconSource": "4story-atlas-category"
+      "description": "여명의 요새에서 평원 순찰대에 지급하는 새벽실 투구입니다."
     },
     {
       "bag": 254,
       "slot": 4,
       "count": 1,
       "id": 28746,
-      "name": "개척자의 망토",
+      "name": "해뜰녘 순찰 망토",
       "level": 1,
       "durability": 954,
       "minAttack": 0,
@@ -837,15 +794,14 @@
       "magicDefense": 5,
       "block": 0,
       "iconUrl": "public/icons/cloak.svg",
-      "iconFrame": 1634,
-      "iconSource": "frontier-fallback"
+      "description": "여명의 요새에서 평원 순찰대에 지급하는 해뜰녘 순찰 망토입니다."
     },
     {
       "bag": 254,
       "slot": 5,
       "count": 1,
       "id": 9612,
-      "name": "신병의 직조 상의",
+      "name": "새벽실 상의",
       "level": 1,
       "durability": 360,
       "minAttack": 0,
@@ -856,15 +812,14 @@
       "magicDefense": 7,
       "block": 0,
       "iconUrl": "public/icons/chest-cloth.webp",
-      "iconFrame": 373,
-      "iconSource": "4story-atlas-category"
+      "description": "여명의 요새에서 평원 순찰대에 지급하는 새벽실 상의입니다."
     },
     {
       "bag": 254,
       "slot": 6,
       "count": 1,
       "id": 9613,
-      "name": "신병의 직조 바지",
+      "name": "새벽실 바지",
       "level": 1,
       "durability": 360,
       "minAttack": 0,
@@ -875,15 +830,14 @@
       "magicDefense": 6,
       "block": 0,
       "iconUrl": "public/icons/legs-cloth.webp",
-      "iconFrame": 382,
-      "iconSource": "4story-atlas-category"
+      "description": "여명의 요새에서 평원 순찰대에 지급하는 새벽실 바지입니다."
     },
     {
       "bag": 254,
       "slot": 7,
       "count": 1,
       "id": 9615,
-      "name": "신병의 직조 장화",
+      "name": "새벽실 장화",
       "level": 1,
       "durability": 360,
       "minAttack": 0,
@@ -894,15 +848,14 @@
       "magicDefense": 3,
       "block": 0,
       "iconUrl": "public/icons/boots-cloth.webp",
-      "iconFrame": 400,
-      "iconSource": "4story-atlas-category"
+      "description": "여명의 요새에서 평원 순찰대에 지급하는 새벽실 장화입니다."
     },
     {
       "bag": 254,
       "slot": 8,
       "count": 1,
       "id": 9614,
-      "name": "신병의 직조 장갑",
+      "name": "새벽실 장갑",
       "level": 1,
       "durability": 360,
       "minAttack": 0,
@@ -913,15 +866,14 @@
       "magicDefense": 2,
       "block": 0,
       "iconUrl": "public/icons/gloves-cloth.webp",
-      "iconFrame": 391,
-      "iconSource": "4story-atlas-category"
+      "description": "여명의 요새에서 평원 순찰대에 지급하는 새벽실 장갑입니다."
     },
     {
       "bag": 255,
       "slot": 2,
       "count": 1,
       "id": 18148,
-      "name": "5레벨 달성 보상",
+      "name": "요새 입문 기념함",
       "level": 5,
       "durability": 0,
       "minAttack": 0,
@@ -932,8 +884,7 @@
       "magicDefense": 0,
       "block": 0,
       "iconUrl": "public/icons/reward.webp",
-      "iconFrame": 57,
-      "iconSource": "4story-atlas-category"
+      "description": "여명의 요새에서 평원 순찰대에 지급하는 요새 입문 기념함입니다."
     }
   ],
   [
@@ -942,7 +893,7 @@
       "slot": 0,
       "count": 1,
       "id": 9604,
-      "name": "훈련용 마법봉",
+      "name": "노을결 지팡이",
       "level": 1,
       "durability": 1800,
       "minAttack": 0,
@@ -953,15 +904,14 @@
       "magicDefense": 0,
       "block": 0,
       "iconUrl": "public/icons/wand.webp",
-      "iconFrame": 146,
-      "iconSource": "4story-atlas-category"
+      "description": "여명의 요새에서 평원 순찰대에 지급하는 노을결 지팡이입니다."
     },
     {
       "bag": 254,
       "slot": 3,
       "count": 1,
       "id": 9616,
-      "name": "신병의 강화 가죽 투구",
+      "name": "갈대가죽 투구",
       "level": 1,
       "durability": 360,
       "minAttack": 0,
@@ -972,15 +922,14 @@
       "magicDefense": 3,
       "block": 0,
       "iconUrl": "public/icons/helm-leather.webp",
-      "iconFrame": 480,
-      "iconSource": "4story-atlas-category"
+      "description": "여명의 요새에서 평원 순찰대에 지급하는 갈대가죽 투구입니다."
     },
     {
       "bag": 254,
       "slot": 4,
       "count": 1,
       "id": 28746,
-      "name": "개척자의 망토",
+      "name": "해뜰녘 순찰 망토",
       "level": 1,
       "durability": 954,
       "minAttack": 0,
@@ -991,15 +940,14 @@
       "magicDefense": 5,
       "block": 0,
       "iconUrl": "public/icons/cloak.svg",
-      "iconFrame": 1634,
-      "iconSource": "frontier-fallback"
+      "description": "여명의 요새에서 평원 순찰대에 지급하는 해뜰녘 순찰 망토입니다."
     },
     {
       "bag": 254,
       "slot": 5,
       "count": 1,
       "id": 9617,
-      "name": "신병의 강화 가죽 상의",
+      "name": "갈대가죽 상의",
       "level": 1,
       "durability": 360,
       "minAttack": 0,
@@ -1010,15 +958,14 @@
       "magicDefense": 4,
       "block": 0,
       "iconUrl": "public/icons/chest-leather.webp",
-      "iconFrame": 489,
-      "iconSource": "4story-atlas-category"
+      "description": "여명의 요새에서 평원 순찰대에 지급하는 갈대가죽 상의입니다."
     },
     {
       "bag": 254,
       "slot": 6,
       "count": 1,
       "id": 9618,
-      "name": "신병의 강화 가죽 바지",
+      "name": "갈대가죽 바지",
       "level": 1,
       "durability": 360,
       "minAttack": 0,
@@ -1029,15 +976,14 @@
       "magicDefense": 4,
       "block": 0,
       "iconUrl": "public/icons/legs-leather.webp",
-      "iconFrame": 498,
-      "iconSource": "4story-atlas-category"
+      "description": "여명의 요새에서 평원 순찰대에 지급하는 갈대가죽 바지입니다."
     },
     {
       "bag": 254,
       "slot": 7,
       "count": 1,
       "id": 9620,
-      "name": "신병의 강화 가죽 장화",
+      "name": "갈대가죽 장화",
       "level": 1,
       "durability": 360,
       "minAttack": 0,
@@ -1048,15 +994,14 @@
       "magicDefense": 2,
       "block": 0,
       "iconUrl": "public/icons/boots-leather.webp",
-      "iconFrame": 516,
-      "iconSource": "4story-atlas-category"
+      "description": "여명의 요새에서 평원 순찰대에 지급하는 갈대가죽 장화입니다."
     },
     {
       "bag": 254,
       "slot": 8,
       "count": 1,
       "id": 9619,
-      "name": "신병의 강화 가죽 장갑",
+      "name": "갈대가죽 장갑",
       "level": 1,
       "durability": 360,
       "minAttack": 0,
@@ -1067,15 +1012,14 @@
       "magicDefense": 1,
       "block": 0,
       "iconUrl": "public/icons/gloves-leather.webp",
-      "iconFrame": 507,
-      "iconSource": "4story-atlas-category"
+      "description": "여명의 요새에서 평원 순찰대에 지급하는 갈대가죽 장갑입니다."
     },
     {
       "bag": 255,
       "slot": 2,
       "count": 1,
       "id": 18148,
-      "name": "5레벨 달성 보상",
+      "name": "요새 입문 기념함",
       "level": 5,
       "durability": 0,
       "minAttack": 0,
@@ -1086,8 +1030,7 @@
       "magicDefense": 0,
       "block": 0,
       "iconUrl": "public/icons/reward.webp",
-      "iconFrame": 57,
-      "iconSource": "4story-atlas-category"
+      "description": "여명의 요새에서 평원 순찰대에 지급하는 요새 입문 기념함입니다."
     }
   ]
 ]

@@ -1,0 +1,38 @@
+[
+  {
+    "id": "garen",
+    "name": "수비대장 가렌",
+    "title": "여명의 요새 수비대",
+    "x": 3663.11,
+    "z": -559.91,
+    "variant": 0,
+    "guide": true
+  },
+  {
+    "id": "rima",
+    "name": "장부지기 리마",
+    "title": "순찰대 보급관",
+    "x": 3661,
+    "z": -553,
+    "variant": 1,
+    "guide": false
+  },
+  {
+    "id": "nere",
+    "name": "네레",
+    "title": "새벽빛 약초상",
+    "x": 3667,
+    "z": -549,
+    "variant": 0,
+    "guide": false
+  },
+  {
+    "id": "aran",
+    "name": "아란",
+    "title": "평원 정찰대",
+    "x": 3677,
+    "z": -558,
+    "variant": 1,
+    "guide": false
+  }
+]

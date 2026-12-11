@@ -1,8 +1,9 @@
 import * as THREE from 'three';
-import { loadModel, rig } from './village-world.js?v=save1';
+import { loadModel, rig } from './village-world.js?v=story1';
+import { rewardItem } from './frontier-quests.js?v=story1';
 
 const directory = 'public/quality/equipment/';
-export const huntingLoot = {id:900001,name:'황혼 평원 전리품',iconUrl:'public/icons/reward.webp',count:1};
+
 const defaults = [[9601,9602],[9601,9605],[9603],[9604],[9604],[9604]];
 const visuals = {
   9601: ['sword',124,.30], 9605: ['dagger-left',126,.47],
@@ -178,7 +179,7 @@ export async function showInventory(profile, actor, model, vitals, savedItems, o
   let preview, current, equipment=[], revision=0;
   note.textContent='시작 장비 불러오는 중';
   try {
-    inventory ??= fetch(new URL(directory+'starter.json?v=save1',import.meta.url)).then(response=>{
+    inventory ??= fetch(new URL(directory+'starter.json?v=story1',import.meta.url)).then(response=>{
       if (!response.ok) throw new Error('Inventory HTTP '+response.status);
       return response.json();
     });
@@ -193,12 +194,16 @@ export async function showInventory(profile, actor, model, vitals, savedItems, o
           item.equipped=saved.equipped && (item.bag===254 || item.gear);
         }
       }
-      const loot=byId.get(900001);
-      if(loot?.count) items.push({...huntingLoot,count:loot.count,equipped:false});
+      for(const saved of byId.values()){
+        if(!saved.count || items.some(i=>i.id===saved.id)) continue;
+        const item=rewardItem(saved.id,job.id);
+        if(item) items.push({...item,count:saved.count,equipped:Boolean(item.gear&&saved.equipped)});
+      }
     }
     const snapshot=()=>items.map(({id,count,equipped})=>({id,count,equipped:Boolean(equipped)}));
-    note.textContent=job.id===2 ? '훈련용 석궁 슬롯은 웹용 활과 화살통으로 표시됩니다.' : '';
+    note.textContent='';
     const gear=item=>Boolean(item&&(item.bag===254||item.gear));
+    const equippedVisuals=()=>items.filter(i=>i.equipped).map(i=>i.visual??i.id);
     const bySlot=i=>items.find(item=>item.equipped&&item.slot===i);
     const updateStats=()=>{
       const {hp,mp}=vitals();
@@ -213,7 +218,7 @@ export async function showInventory(profile, actor, model, vitals, savedItems, o
     function select(item) {
       current=item;
       detail.replaceChildren();
-      action.hidden=!gear(item);
+      action.hidden=!gear(item)&&!item?.use;
       if (!item) {
         detail.textContent='아이템을 선택하세요.';
         return;
@@ -221,12 +226,23 @@ export async function showInventory(profile, actor, model, vitals, savedItems, o
       const title=document.createElement('strong');
       title.textContent=item.name;
       const body=document.createElement('small');
-      body.textContent=statText(item)||'수량 '+item.count;
+      body.textContent=[item.description,statText(item)||'수량 '+item.count].filter(Boolean).join(' · ');
       detail.append(title,body);
-      action.textContent=item.equipped?'장착 해제':'장착';
+      action.textContent=item.use?'사용':item.equipped?'장착 해제':'장착';
       action.dataset.item=String(item.id);
     }
     async function toggle(item) {
+      if(item?.use){
+        if(item.use==='book'&&items.some(i=>i.id===910009)) return;
+        item.count--;
+        if(!item.count){items.splice(items.indexOf(item),1);current=null;}
+        if(item.use==='box') addLoot({...rewardItem(910008,job.id),count:1});
+        if(item.use==='book') addLoot({...rewardItem(910009,job.id),count:1});
+        render();
+        onChange(snapshot());
+        if(item.use==='potion') document.dispatchEvent(new Event('frontier-potion'));
+        return;
+      }
       if (!gear(item)) return;
       if (!item.equipped) {
         const previous=bySlot(item.slot);
@@ -237,7 +253,7 @@ export async function showInventory(profile, actor, model, vitals, savedItems, o
       onChange(snapshot());
       action.focus();
       const ticket=++revision;
-      const next=await loadEquipment(job.id,items.filter(entry=>entry.equipped).map(entry=>entry.id));
+      const next=await loadEquipment(job.id,equippedVisuals());
       if(ticket!==revision) return;
       equipment=next;
       attachEquipment(actor,equipment);
@@ -274,7 +290,7 @@ export async function showInventory(profile, actor, model, vitals, savedItems, o
       for(let side=0;side<controls.length;side++) {
         controls[side].replaceChildren(...slotOrder[side].map(i=>tile(bySlot(i),i)));
       }
-      const stored=items.filter(item=>!item.equipped);
+      const stored=items.filter(item=>!item.equipped&&!item.internal);
       const cells=Array.from({length:Math.max(36,stored.length)},(_,i)=>tile(stored[i]));
       bag.replaceChildren(...cells);
       select(current);
@@ -297,16 +313,19 @@ export async function showInventory(profile, actor, model, vitals, savedItems, o
     });
     document.getElementById('inventory-open').addEventListener('click',openPreview);
     action.onclick=()=>toggle(current);
-    document.addEventListener('frontier-loot',event=>{
-      const loot=event.detail, stack=items.find(item=>item.id===loot.id);
+    function addLoot(loot){
+      const stack=items.find(item=>item.id===loot.id);
       if(stack) stack.count+=loot.count;
       else items.push({...loot,equipped:false});
+    }
+    document.addEventListener('frontier-loot',event=>{
+      for(const loot of event.detail) addLoot(loot);
       render();
       onChange(snapshot());
     });
     render();
     openPreview();
-    const initial=await loadEquipment(job.id,items.filter(item=>item.equipped).map(item=>item.id));
+    const initial=await loadEquipment(job.id,equippedVisuals());
     if (!revision) {
       equipment=initial;
       attachEquipment(actor,equipment);

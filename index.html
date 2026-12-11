@@ -6,11 +6,11 @@
   <link rel="manifest" href="./manifest.json">
   <link rel="icon" href="data:,">
   <title>Frontier — 황혼 평원</title>
-  <link rel="stylesheet" href="./village.css?v=save1">
+  <link rel="stylesheet" href="./village.css?v=story1">
   <script type="importmap">{"imports":{"three":"./vendor/three.module.js"}}</script>
   <script type="module">
     const guest = document.getElementById('guest');
-    import('./character-creation.js?v=save1').then(() => { guest.disabled = false; }).catch(error => {
+    import('./character-creation.js?v=story1').then(() => { guest.disabled = false; }).catch(error => {
       console.error(error);
       document.getElementById('title-status').textContent = '게임 모듈을 불러오지 못했습니다. 다시 시도해 주세요.';
       guest.disabled = false;
@@ -72,10 +72,10 @@
       <aside class="navigator">
         <section class="panel map-panel" aria-label="미니맵">
           <canvas id="minimap" width="148" height="148" aria-label="현재 위치와 주변 NPC"></canvas>
-          <strong id="region-name">황혼 초소</strong><small id="map-marker"></small>
+          <strong id="region-name">여명의 요새</strong><small id="map-marker"></small>
         </section>
         <section class="panel quest" aria-label="퀘스트 안내">
-          <button id="quest-guide" type="button"><span id="quest-title">황혼 초소의 첫걸음</span> · 길 안내 <span id="quest-distance"></span></button>
+          <button id="quest-guide" type="button"><span id="quest-title">황혼의 부름</span> · 길 안내 <span id="quest-distance"></span></button>
           <p id="questText" aria-live="polite"></p><button id="talk" type="button">대화 · E</button>
         </section>
         <button id="inventory-open" type="button">가방 / 장비 (I)</button>
@@ -107,9 +107,9 @@
       </dialog>
       <dialog id="quest-dialog" aria-labelledby="quest-speaker">
         <form method="dialog">
-          <h2 id="quest-speaker">경비대장 숀돌레온</h2>
+          <h2 id="quest-speaker">수비대장 가렌</h2>
           <p id="quest-dialog-copy"></p>
-          <button type="submit">확인</button>
+          <button id="quest-confirm" type="submit">확인</button>
         </form>
       </dialog>
       <aside id="rotate-prompt" aria-label="가로 화면 안내">

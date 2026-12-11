@@ -4,7 +4,7 @@ const position = new THREE.Vector3();
 const projected = new THREE.Vector3();
 const plates = new Map();
 
-export function updateNameplates(world, camera, layer, step) {
+export function updateNameplates(world, camera, layer, phase) {
   camera.updateMatrixWorld();
   const active = new Set();
   for (const actor of world.actors) {
@@ -29,7 +29,8 @@ export function updateNameplates(world, camera, layer, step) {
     projected.copy(position).project(camera);
     plate.hidden = projected.z < -1 || projected.z > 1 || Math.abs(projected.x)>1 || Math.abs(projected.y)>1;
     if (!plate.hidden) {
-      plate.firstChild.textContent = actor.guide && step < 2 ? (step ? '?' : '!') : '';
+      plate.firstChild.textContent=actor.guide && phase!=='complete' ? (phase==='available'?'!':'?') : '';
+      plate.firstChild.dataset.phase=phase;
       plate.style.left = (projected.x*50+50)+'%';
       plate.style.top = (50-projected.y*50)+'%';
       plate.style.zIndex = String(1000-Math.floor(position.distanceTo(camera.position)));
@@ -64,13 +65,14 @@ function arrowSamples(points) {
 
 const neighbors = [[1,0],[-1,0],[0,1],[0,-1],[1,1],[-1,1],[1,-1],[-1,-1]];
 
-function route(world, start, goal) {
+function route(world, start, goal, avoidProps=true) {
+  const obstacles=avoidProps ? world.obstacles.filter(box=>!box.containsPoint(start)) : [];
   const cells = new Map();
   function cell(i,j) {
     const key=i+','+j;
     if (!cells.has(key)) {
       const x=start.x+i*grid,z=start.z+j*grid,y=world.ground(x,z);
-      const blocked=y===undefined || world.obstacles.some(box=>x>box.min.x-.28 && x<box.max.x+.28 &&
+      const blocked=y===undefined || obstacles.some(box=>x>box.min.x-.28 && x<box.max.x+.28 &&
         z>box.min.z-.28 && z<box.max.z+.28 && y+.95>box.min.y && y+.2<box.max.y);
       cells.set(key,{i,j,x,y,z,blocked,cost:Infinity,closed:false});
     }
@@ -94,7 +96,7 @@ function route(world, start, goal) {
   first.cost=0;
   const distance=node=>Math.hypot(node.x-goal.x,node.z-goal.z);
   const open=[first];
-  for(let visited=0;open.length && visited<750;visited++){
+  for(let visited=0;open.length && visited<1600;visited++){
     let best=0;
     for(let i=1;i<open.length;i++) if(open[i].cost+distance(open[i])<open[best].cost+distance(open[best])) best=i;
     const current=open.splice(best,1)[0];
@@ -168,7 +170,8 @@ export class QuestTrail {
     this.due=now+450;
     this.anchor.copy(player);
     this.destination=new THREE.Vector3(target.x,0,target.z);
-    const points=route(world,player,target);
+    const preferred=route(world,player,target);
+    const points=preferred.length ? preferred : route(world,player,target,false);
     this.group.visible=points.length>1;
     if(!this.group.visible){this.distance.textContent+=' · 경로를 찾는 중';return;}
     this.distance.textContent=Math.ceil(meters)+' m';

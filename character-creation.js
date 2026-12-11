@@ -1,9 +1,9 @@
 import * as THREE from 'three';
-import { loadModel, rig } from './village-world.js?v=save1';
-import { attachEquipment, loadEquipment } from './village-equipment.js?v=save1';
-import { buildProfile, classes, races, statNames } from './village-roster.js?v=save1';
+import { loadModel, rig } from './village-world.js?v=story1';
+import { attachEquipment, loadEquipment } from './village-equipment.js?v=story1';
+import { buildProfile, classes, races, statNames } from './village-roster.js?v=story1';
 
-import { levelFor, loadPlayer, localPlayer } from './saveManager.js?v=save1';
+import { levelFor, loadPlayer, localPlayer } from './saveManager.js?v=story1';
 
 const $ = selector => document.querySelector(selector);
 const title = $('#title-screen'), creator = $('#creator'), play = $('#play-screen');
@@ -156,7 +156,7 @@ resume.addEventListener('click',async()=>{
   try {
     const profile=buildProfile(saved.name,races[saved.race],classes[saved.job]);
     const [avatar,game]=await Promise.all([
-      loadModel(profile.race.model),import('./village-game.js?v=save1'),
+      loadModel(profile.race.model),import('./village-game.js?v=story1'),
     ]);
     await game.enterVillage(profile,avatar,message=>{notice.textContent=message;},saved);
     preview?.dispose();
@@ -210,7 +210,7 @@ form.addEventListener('submit', async event => {
   form.setAttribute('aria-busy', 'true');
   status.textContent = '마을 입장을 준비하는 중';
   try {
-    const { enterVillage } = await import('./village-game.js?v=save1');
+    const { enterVillage } = await import('./village-game.js?v=story1');
     await enterVillage(profile, model, message => { status.textContent = message; });
     preview.dispose();
     preview = null;

@@ -1,10 +1,10 @@
 import * as THREE from 'three';
-import { QuestTrail, updateNameplates } from './village-navigation.js?v=save1';
-import { World, START } from './village-world.js?v=save1';
-import { attachEquipment, huntingLoot, loadEquipment, showInventory } from './village-equipment.js?v=save1';
+import { QuestTrail, updateNameplates } from './village-navigation.js?v=story1';
+import { World, START } from './village-world.js?v=story1';
+import { attachEquipment, loadEquipment, showInventory } from './village-equipment.js?v=story1';
 
-import { GUIDE_DIALOG, GUIDE_NAME, QUEST_NAME } from './localization.js?v=save1';
-import { levelFor, writePlayer } from './saveManager.js?v=save1';
+import { BASTION, chapters, GUIDE_NAME, questState, rewardItem, SANCTUARY, TITLE } from './frontier-quests.js?v=story1';
+import { levelFor, writePlayer } from './saveManager.js?v=story1';
 
 const $ = selector => document.querySelector(selector);
 let scene, targetMarker;
@@ -23,11 +23,11 @@ function saveProgress(replace=false) {
   if(!saveEnabled || !player || !profile) return;
   const {x,y,z}=player.root.position;
   const written=writePlayer({id:playerId,name:profile.name,race:profile.race.id,job:profile.job.id,
-    position:{x,y,z,yaw},hp,mp,xp,gold,quest:questStep,items},replace);
+    position:{x,y,z,yaw},hp,mp,xp,gold,quest,items},replace);
   if(!written) $('#save-status').textContent='이 브라우저에 진행 상태를 저장할 수 없습니다.';
 }
 function progressHud() {
-  $('#heroRole').textContent=profile.race.name+' · '+profile.job.name+' · Lv. '+levelFor(xp);
+  $('#heroRole').textContent=profile.race.name+' · '+profile.job.name+' · Lv. '+levelFor(xp)+(quest.phase==='complete'?' · ['+TITLE+']':'');
   $('#heroXP').textContent='경험치 '+xp+' · '+gold+' 골드';
 }
 const attackButton = $('#basic-attack'), dodgeButton = $('#dodge'), autoButton = $('#auto-hunt');
@@ -47,7 +47,8 @@ let respawnAt = 0;
 const ray = new THREE.Raycaster();
 const screen = new THREE.Vector2();
 let player, renderer, sun, target, stickPointer, drag, layoutTimer, summon;
-let yaw = -1.28, pitch = 0.38, hp, mp, last = 0, notifyUntil = 0, questStep = 0;
+let yaw = -1.28, pitch = 0.38, hp, mp, last = 0, notifyUntil = 0;
+let quest=questState(null), talkAction=null, routeToGuide=false;
 let cameraReady = false;
 let cameraReach = 0;
 let playerGround;
@@ -177,7 +178,7 @@ function basicAttack(now,quiet=false) {
 function nearestMonster(radius,practice=false) {
   let nearest, best=radius;
   for(const enemy of world.actors) {
-    if(!reachable(enemy,radius) || (!practice && enemy.practice && questStep!==1)) continue;
+    if(!reachable(enemy,radius) || (!practice && enemy.practice)) continue;
     const d=distance(player.root.position,enemy.root.position);
     if(d<=best){best=d;nearest=enemy;}
   }
@@ -316,7 +317,9 @@ function bindInputs() {
     resetStick();
     $('#inventory').showModal();
   });
-  $('#talk').addEventListener('click', talk);
+  $('#talk').addEventListener('click',talk);
+  $('#quest-confirm').addEventListener('click',()=>{const action=talkAction;talkAction=null;action?.();});
+  document.addEventListener('frontier-potion',()=>{hp=Math.min(profile.maxHp,hp+45);saveProgress();say('새벽이슬 회복약 사용');});
   $('.quest').addEventListener('click', event=>{ if (!event.target.closest('#talk')) startGuide(); });
   $('#landscape-fullscreen').addEventListener('click', enableLandscape);
   addEventListener('resize', () => {
@@ -392,7 +395,8 @@ function enemies(dt) {
       enemy.cool = 1.8;
       enemy.motion.play('attack', true);
       if (performance.now()<dodgeUntil) continue;
-      hp = Math.max(0, hp - 5);
+      const armor=items?.some(item=>item.equipped&&item.id===910002) ? 2 : 0;
+      hp = Math.max(0, hp - (enemy.boss ? 11 : 5) + armor);
       if (hp) player.motion.play('hit', true);
       else {
         player.motion.play('die', true);
@@ -414,61 +418,113 @@ async function enableLandscape() {
   $('#rotation-status').textContent = mobilePortrait() ? '기기를 직접 가로로 돌려 주세요.' : '';
 }
 
+function guideNpc() {
+  return world.records.find(actor=>actor.guide);
+}
+
 function startGuide() {
-  const goal = questStep === 0 ? world.records.find(actor => actor.guide) :
-    world.records.filter(actor => actor.practice && !actor.defeated).sort((a,b) =>
-      distance(a,player.root.position)-distance(b,player.root.position))[0];
-  if (questStep < 2 && goal) trail.start(goal);
+  const chapter=chapters[quest.chapter];
+  if(!chapter) return;
+  routeToGuide=quest.phase!=='active';
+  const goal=routeToGuide ? guideNpc() : chapter.type==='visit' ? SANCTUARY :
+    world.records.filter(actor=>actor.species===chapter.target&&!actor.defeated)
+      .sort((a,b)=>distance(a,player.root.position)-distance(b,player.root.position))[0];
+  if(goal) trail.start(goal);
+  else say('주변이 잠잠합니다. 잠시 후 다시 살펴보세요.');
+}
+
+function refreshQuest() {
+  const chapter=chapters[quest.chapter];
+  $('#talk').hidden=!chapter;
+  $('#quest-guide').disabled=!chapter;
+  $('#quest-title').textContent=chapter ? (quest.chapter+1)+'장 · '+chapter.title : '황혼 평원 이야기 완료';
+  $('#questText').textContent=!chapter ? '['+TITLE+'] 칭호를 획득했습니다.' :
+    quest.phase==='available' ? GUIDE_NAME+'을 만나 퀘스트를 받으세요.' :
+    quest.phase==='ready' ? GUIDE_NAME+'에게 돌아가 결과를 보고하세요.' :
+    chapter.type==='visit' ? SANCTUARY.name+'에 도달하세요.' :
+    chapter.name+' 처치 '+quest.progress+'/'+chapter.count+(chapter.target==='boar'?' · 발굽 확보':'');
 }
 
 function finishConversation() {
-  if (questStep !== 0) return;
+  const chapter=chapters[quest.chapter];
+  if(!chapter || $('#quest-dialog').open || $('#inventory').open) return;
   keys.clear();
   resetStick();
   trail.stop();
-  advanceQuest(1);
+  routeToGuide=false;
+  const claim=quest.phase==='ready' || (quest.phase==='available' && chapter.type==='talk');
+  const accept=quest.phase==='available'&&!claim;
+  $('#quest-dialog-copy').textContent=quest.phase==='ready' ?
+    '여명의 요새가 네 공을 기억하겠다. 약속한 보상을 받아라.' :
+    quest.phase==='active' ? '서두를 필요는 없다. 준비를 갖추고 임무를 마친 뒤 돌아와라.' : chapter.npc;
+  $('#quest-confirm').textContent=claim?'보상 받기':accept?'퀘스트 수락':'확인';
+  talkAction=claim?claimChapter:accept?()=>{
+    quest.phase='active';
+    refreshQuest();
+    saveProgress();
+    startGuide();
+  }:null;
   $('#quest-dialog').showModal();
 }
 
 function talk() {
-  if (questStep !== 0) return;
-  const guide = world.actors.find(record => record.guide && record.root);
-  if (guide && distance(guide.root.position, player.root.position) <= 6) finishConversation();
-  else say(GUIDE_NAME + '에게 가까이 이동하세요');
+  const guide=guideNpc();
+  if(guide && distance(guide,player.root.position)<=6) finishConversation();
+  else {say(GUIDE_NAME+'에게 가까이 이동하세요');startGuide();}
 }
 
-function advanceQuest(step, announce=true) {
-  $('#talk').hidden = step !== 0;
-  $('#quest-guide').disabled = step === 2;
-  trail?.stop();
-  questStep = step;
-  $('#questText').textContent = [
-    GUIDE_NAME+'에게 말을 거세요.',
-    '황혼의 훈련 허수아비를 찾아 기술을 사용하세요.',
-    '초소 훈련을 마쳤습니다. 황혼 평원으로 나서세요.',
-  ][step];
-  if (announce && step === 1) say(GUIDE_NAME + ' · 마을 밖 훈련 표적을 찾아보세요.');
-  if (announce && step === 2) say(QUEST_NAME+' 완료');
-  if (announce) saveProgress();
+function claimChapter() {
+  const chapter=chapters[quest.chapter];
+  if(!chapter || (quest.phase!=='ready' && !(quest.phase==='available'&&chapter.type==='talk'))) return;
+  quest=questState({chapter:quest.chapter+1,phase:'available'});
+  xp+=chapter.xp;
+  gold+=chapter.gold;
+  document.dispatchEvent(new CustomEvent('frontier-loot',{detail:chapter.rewards.map(id=>({...rewardItem(id,profile.job.id),count:id===910004?3:1}))}));
+  progressHud();
+  refreshQuest();
+  saveProgress();
+  say(chapter.title+' 완료 · 경험치 +'+chapter.xp+(chapter.gold?' · 골드 +'+chapter.gold:''));
+  if(chapters[quest.chapter]) startGuide();
+}
+
+function recordObjective(record) {
+  const chapter=chapters[quest.chapter];
+  if(quest.phase!=='active'||!chapter||chapter.type!=='kill'||record.species!==chapter.target) return false;
+  quest.progress=Math.min(chapter.count,quest.progress+1);
+  if(quest.progress===chapter.count){quest.phase='ready';startGuide();}
+  else if(trail.target?.defeated) startGuide();
+  refreshQuest();
+  return chapter.target==='boar';
+}
+
+function checkExploration(p) {
+  if(quest.phase!=='active'||chapters[quest.chapter]?.type!=='visit'||distance(p,SANCTUARY)>SANCTUARY.radius) return;
+  quest.progress=1;
+  quest.phase='ready';
+  refreshQuest();
+  saveProgress();
+  startGuide();
+  say(SANCTUARY.name+' 발견');
 }
 
 function damage(record, amount) {
+  if(record.defeated) return;
   record.hp = Math.max(0, record.hp - amount);
   if (!record.hp) {
     record.defeated = true;
     record.motion.play('die', true);
     record.removeAt = performance.now() + Math.min(2200, 1000 * record.motion.duration('die'));
     mp = Math.min(profile.maxMp, mp + 5);
-    if (record.practice) {
-      if(questStep===1) advanceQuest(2);
-    } else {
+    if (!record.practice) {
       record.respawnAt=performance.now()+18000;
       const gain=5+(record.level||1)*3;
       const before=levelFor(xp);
       xp+=gain;
       gold+=2+(record.level||1);
       progressHud();
-      document.dispatchEvent(new CustomEvent('frontier-loot',{detail:huntingLoot}));
+      const drops=[{...rewardItem(900001,profile.job.id),count:1}];
+      if(recordObjective(record)) drops.push({...rewardItem(910007,profile.job.id),count:1});
+      document.dispatchEvent(new CustomEvent('frontier-loot',{detail:drops}));
       saveProgress();
       say((levelFor(xp)>before ? '레벨 상승! · ' : '')+'경험치 +'+gain+' · 전리품 +1');
     }
@@ -501,7 +557,7 @@ function summonFrame(dt, now) {
 }
 
 function minimap() {
-  $('#region-name').textContent=distance(player.root.position,START)<45 ? '황혼 초소' : '황혼 평원';
+  $('#region-name').textContent=distance(player.root.position,START)<45 ? BASTION : distance(player.root.position,SANCTUARY)<23 ? SANCTUARY.name : '황혼 평원';
   const nearby=target ?? world.actors.find(record=>record.guide);
   $('#map-marker').textContent=nearby?.name ?? '';
   const canvas = $('#minimap');
@@ -637,8 +693,9 @@ function frame(now) {
   }
   const p = player.root.position;
   updateCamera(dt);
-  trail.update(world,p,now,()=>{ if (questStep===0) finishConversation(); });
-  updateNameplates(world,camera,$('#nameplates'),questStep);
+  checkExploration(p);
+  trail.update(world,p,now,()=>{if(routeToGuide) finishConversation();});
+  updateNameplates(world,camera,$('#nameplates'),quest.phase);
   sun.position.set(p.x - 12, p.y + 22, p.z + 11);
   sun.target.position.copy(p);
   if (now>=nextSaveAt) { nextSaveAt=now+5000;saveProgress(); }
@@ -708,9 +765,9 @@ export async function enterVillage(selected, model, progress, saved=null) {
     $('#heroName').textContent = profile.name;
     progressHud();
     $('#quest-speaker').textContent=GUIDE_NAME;
-    $('#quest-dialog-copy').textContent=GUIDE_DIALOG;
-    $('#quest-title').textContent=QUEST_NAME;
-    advanceQuest(saved?.quest ?? 0,false);
+    quest=questState(saved?.quest);
+    progressHud();
+    refreshQuest();
     world.updateActors(player.root.position, null);
     minimap();
     bindInputs();

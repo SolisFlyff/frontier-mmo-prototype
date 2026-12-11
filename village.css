@@ -111,3 +111,4 @@
 @media(max-height:510px) and (orientation:landscape){.navigator #inventory-open{position:absolute;top:0;right:calc(100% + 8px);white-space:nowrap}.skills{--unit:clamp(42px,10.5vh,53px)}}
 .secondary-start{display:block;margin:.7rem auto 0;font-size:.77rem;background:transparent;color:var(--subtle)}
 #map-marker{display:block;color:var(--gold);font-size:.67rem;overflow-wrap:anywhere}
+.nameplate span[data-phase=active]{color:#bfc3c7}.nameplate span[data-phase=ready]{color:#ffc85a}.nameplate span[data-phase=available]{color:#fff278}

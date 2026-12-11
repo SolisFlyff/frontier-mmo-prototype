@@ -1,5 +1,4 @@
 import * as THREE from 'three';
-import { localizedNpc } from './localization.js?v=save1';
 import { GLTFLoader } from './vendor/GLTFLoader.js';
 import { clone } from './vendor/SkeletonUtils.js';
 
@@ -155,24 +154,13 @@ export class World {
       loadModel('public/quality/actors/Monster_1008518.glb'),
       loadModel('public/quality/actors/Monster_1008522.glb'),
       loadModel('public/quality/actors/Monster_1008523.glb'),
-      resource('output/spawns.json', 'json'),
-      resource('public/village/monsters.json?v=save1', 'json'),
+      resource('public/village/people.json?v=story1', 'json'),
+      resource('public/village/monsters.json?v=story1', 'json'),
       this.loadTile(),
     ]);
     this.characters = [npcA, npcB];
     this.monsters = [monsterA, monsterB, monsterC];
-    const nearStart = p => Math.hypot(p.x - START.x, p.z + START.z) < 220;
-    this.records = [
-      ...spawns.records
-        .filter(s => s.map_id === 0 && [0, 3, 7].includes(s.npc_type) && s.name && s.name !== '_' && s.position && nearStart(s.position))
-        .map(s => ({
-          id: 'npc:' + s.source + ':' + s.record_index, ...localizedNpc(s),
-          x: s.position.x, z: -s.position.z, direction: s.direction,
-          level: s.level,
-          variant: s.template_id % 2, hostile: s.npc_type === 7 && /^Training /i.test(s.name),
-        })),
-      ...monsters.filter(s => Math.abs((this.ground(s.x, s.z) ?? Infinity) - s.sourceY) < 10),
-    ];
+    this.records = [...spawns,...monsters].filter(record=>this.ground(record.x,record.z)!==undefined);
     progress('마을 건물과 배치물을 불러오는 중');
     await this.loadProps();
   }
@@ -282,7 +270,7 @@ export class World {
     for (const record of visible) {
       if (record.root) continue;
       const options = record.hostile ? this.monsters : this.characters;
-      Object.assign(record, this.actor(options[record.variant % options.length], record.hostile ? 1.8 : 1.85));
+      Object.assign(record, this.actor(options[record.variant % options.length], record.boss ? 3.1 : record.hostile ? 1.8 : 1.85));
       record.home ??= {x:record.x,z:record.z};
       this.place(record.root, record.x, record.z);
       record.root.rotation.y = -(record.direction || 0);
