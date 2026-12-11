@@ -1,10 +1,10 @@
-import { sound } from './soundManager.js?v=multi1';
+import { sound } from './soundManager.js?v=duckhttps1';
 import * as THREE from 'three';
-import { loadModel, rig } from './village-world.js?v=multi1';
-import { attachEquipment, loadEquipment } from './village-equipment.js?v=multi1';
-import { buildProfile, classes, races, statNames } from './village-roster.js?v=multi1';
+import { loadModel, rig } from './village-world.js?v=duckhttps1';
+import { attachEquipment, loadEquipment } from './village-equipment.js?v=duckhttps1';
+import { buildProfile, classes, races, statNames } from './village-roster.js?v=duckhttps1';
 
-import { levelFor, loadPlayer, localPlayer } from './saveManager.js?v=multi1';
+import { levelFor, loadPlayer, localPlayer } from './saveManager.js?v=duckhttps1';
 
 document.addEventListener('pointerdown',()=>{ if(!sound.context || sound.context.state!=='running') void sound.start(); },{passive:true});
 document.addEventListener('click',event=>{
@@ -164,7 +164,7 @@ resume.addEventListener('click',async()=>{
   try {
     const profile=buildProfile(saved.name,races[saved.race],classes[saved.job]);
     const [avatar,game]=await Promise.all([
-      loadModel(profile.race.model),import('./village-game.js?v=multi1'),
+      loadModel(profile.race.model),import('./village-game.js?v=duckhttps1'),
     ]);
     await game.enterVillage(profile,avatar,message=>{notice.textContent=message;},saved);
     preview?.dispose();
@@ -218,7 +218,7 @@ form.addEventListener('submit', async event => {
   form.setAttribute('aria-busy', 'true');
   status.textContent = '마을 입장을 준비하는 중';
   try {
-    const { enterVillage } = await import('./village-game.js?v=multi1');
+    const { enterVillage } = await import('./village-game.js?v=duckhttps1');
     await enterVillage(profile, model, message => { status.textContent = message; });
     preview.dispose();
     preview = null;

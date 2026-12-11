@@ -1,20 +1,20 @@
-import {connectWorld} from './multiplayer.js?v=multi1';
-import { toggleHudDialog } from './hud-dialogs.js?v=multi1';
-import { advancement, attributes } from './frontier-progression.js?v=multi1';
-import { progressionPanels } from './progression-panels.js?v=multi1';
-import { vanity } from './frontier-vanity.js?v=multi1';
-import { floatingText, setupChat } from './battleHud.js?v=multi1';
-import { makePipeline } from './village-render.js?v=multi1';
-import { combatEffects } from './combatEffects.js?v=multi1';
-import { sound } from './soundManager.js?v=multi1';
-import { description, power, skillState } from './frontier-skills.js?v=multi1';
+import {connectWorld} from './multiplayer.js?v=duckhttps1';
+import { toggleHudDialog } from './hud-dialogs.js?v=duckhttps1';
+import { advancement, attributes } from './frontier-progression.js?v=duckhttps1';
+import { progressionPanels } from './progression-panels.js?v=duckhttps1';
+import { vanity } from './frontier-vanity.js?v=duckhttps1';
+import { floatingText, setupChat } from './battleHud.js?v=duckhttps1';
+import { makePipeline } from './village-render.js?v=duckhttps1';
+import { combatEffects } from './combatEffects.js?v=duckhttps1';
+import { sound } from './soundManager.js?v=duckhttps1';
+import { description, power, skillState } from './frontier-skills.js?v=duckhttps1';
 import * as THREE from 'three';
-import { QuestTrail, updateNameplates } from './village-navigation.js?v=multi1';
-import { World, START } from './village-world.js?v=multi1';
-import { attachEquipment, loadEquipment, showInventory } from './village-equipment.js?v=multi1';
+import { QuestTrail, updateNameplates } from './village-navigation.js?v=duckhttps1';
+import { World, START } from './village-world.js?v=duckhttps1';
+import { attachEquipment, loadEquipment, showInventory } from './village-equipment.js?v=duckhttps1';
 
-import { BASTION, chapters, GUIDE_NAME, questState, rewardItem, SANCTUARY, TITLE } from './frontier-quests.js?v=multi1';
-import { levelFor, writePlayer } from './saveManager.js?v=multi1';
+import { BASTION, chapters, GUIDE_NAME, questState, rewardItem, SANCTUARY, TITLE } from './frontier-quests.js?v=duckhttps1';
+import { levelFor, writePlayer } from './saveManager.js?v=duckhttps1';
 
 const $ = selector => document.querySelector(selector);
 let scene, targetMarker;

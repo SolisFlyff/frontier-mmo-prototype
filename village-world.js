@@ -1,4 +1,4 @@
-import { actorMaterial, terrainNormal } from './village-render.js?v=multi1';
+import { actorMaterial, terrainNormal } from './village-render.js?v=duckhttps1';
 import * as THREE from 'three';
 import { GLTFLoader } from './vendor/GLTFLoader.js';
 import { clone } from './vendor/SkeletonUtils.js';
@@ -37,6 +37,7 @@ async function resource(path, type) {
     return readMedia(path);
   }
   const response = await fetch(new URL(path, base), { signal: AbortSignal.timeout(45000) });
+  if (response.status===404 && type==='arrayBuffer' && path.startsWith('public/quality/')) return readMedia(path);
   if (!response.ok) throw new Error(path + ': HTTP ' + response.status);
   const result = await response[type]();
   if (type !== 'arrayBuffer') return result;

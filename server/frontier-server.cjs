@@ -1,10 +1,12 @@
-﻿'use strict';
+'use strict';
 const {createServer}=require('node:http');
 const {createServer:createTlsServer}=require('node:https');
 const {readFileSync}=require('node:fs');
 const {createHash,randomUUID}=require('node:crypto');
 const {WebSocketServer,WebSocket}=require('ws');
 const {playerStore}=require('./frontier-store.cjs');
+const {staticWeb}=require('./frontier-static.cjs');
+const pathModule=require('node:path');
 
 const maxBody=64*1024;
 const names=/^[\p{L}\p{N}_]{2,16}$/u;
@@ -33,6 +35,8 @@ function snapshot(data){
 function makeServer(store,env=process.env){
   const allowed=new Set((env.FRONTIER_ORIGINS||'https://solisflyff.github.io,http://localhost:8765,http://127.0.0.1:8765')
     .split(',').map(x=>x.trim()).filter(Boolean));
+  allowed.add('https://m-game.duckdns.org');
+  const web=staticWeb(pathModule.resolve(__dirname,'..'));
   const peers=new Map(), sockets=new WebSocketServer({noServer:true,maxPayload:4096});
   const send=(ws,data)=>{
     if(ws.readyState===WebSocket.OPEN&&ws.bufferedAmount<128*1024)ws.send(JSON.stringify(data));
@@ -49,8 +53,11 @@ function makeServer(store,env=process.env){
       res.setHeader('Access-Control-Allow-Headers','Authorization, Content-Type');
       return answer(204);
     }
-    if(req.method==='GET'&&path==='/health')return answer(200,{ok:true});
-    if(!['/api/player/load','/api/player/save'].includes(path))return answer(404);
+    if(req.method==='GET'&&path==='/health')return answer(200,{ok:true,web:true});
+    if(!['/api/player/load','/api/player/save'].includes(path)){
+      if(await web(req,res,path))return;
+      return answer(404);
+    }
     const hash=digest(req.headers.authorization?.slice(7));
     if(!req.headers.authorization?.startsWith('Bearer ')||!hash)return answer(401,{error:'credential'});
     try{
