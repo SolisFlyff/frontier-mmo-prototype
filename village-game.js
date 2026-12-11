@@ -1,7 +1,10 @@
 import * as THREE from 'three';
-import { QuestTrail, updateNameplates } from './village-navigation.js?v=combat1';
-import { World, START, GUIDE } from './village-world.js?v=combat1';
-import { attachEquipment, loadEquipment, showInventory } from './village-equipment.js?v=combat1';
+import { QuestTrail, updateNameplates } from './village-navigation.js?v=save1';
+import { World, START } from './village-world.js?v=save1';
+import { attachEquipment, huntingLoot, loadEquipment, showInventory } from './village-equipment.js?v=save1';
+
+import { GUIDE_DIALOG, GUIDE_NAME, QUEST_NAME } from './localization.js?v=save1';
+import { levelFor, writePlayer } from './saveManager.js?v=save1';
 
 const $ = selector => document.querySelector(selector);
 let scene, targetMarker;
@@ -14,7 +17,19 @@ const dodgeDirection = new THREE.Vector2();
 const turn = new THREE.Quaternion();
 const upAxis = new THREE.Vector3(0,1,0);
 let auto = false, autoSlot = 0, attackUntil = 0, basicUntil = 0;
-let dodgeUntil = 0, dodgeReady = 0, xp = 0;
+let dodgeUntil = 0, dodgeReady = 0, xp = 0, gold = 0;
+let playerId, items, saveEnabled = false, nextSaveAt = 0;
+function saveProgress(replace=false) {
+  if(!saveEnabled || !player || !profile) return;
+  const {x,y,z}=player.root.position;
+  const written=writePlayer({id:playerId,name:profile.name,race:profile.race.id,job:profile.job.id,
+    position:{x,y,z,yaw},hp,mp,xp,gold,quest:questStep,items},replace);
+  if(!written) $('#save-status').textContent='이 브라우저에 진행 상태를 저장할 수 없습니다.';
+}
+function progressHud() {
+  $('#heroRole').textContent=profile.race.name+' · '+profile.job.name+' · Lv. '+levelFor(xp);
+  $('#heroXP').textContent='경험치 '+xp+' · '+gold+' 골드';
+}
 const attackButton = $('#basic-attack'), dodgeButton = $('#dodge'), autoButton = $('#auto-hunt');
 const movementKeys = ['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright'];
 const keys = new Set();
@@ -67,7 +82,7 @@ function select(record) {
   targetMarker.visible = Boolean(target);
   if (!target) return;
   $('#targetName').textContent = target.name;
-  if (target.name === GUIDE) talk();
+  if (target.guide) talk();
   $('#targetHp').style.width = (target.hostile ? 100 * target.hp / target.max : 100) + '%';
 }
 
@@ -400,7 +415,7 @@ async function enableLandscape() {
 }
 
 function startGuide() {
-  const goal = questStep === 0 ? world.records.find(actor => actor.name === GUIDE) :
+  const goal = questStep === 0 ? world.records.find(actor => actor.guide) :
     world.records.filter(actor => actor.practice && !actor.defeated).sort((a,b) =>
       distance(a,player.root.position)-distance(b,player.root.position))[0];
   if (questStep < 2 && goal) trail.start(goal);
@@ -417,23 +432,24 @@ function finishConversation() {
 
 function talk() {
   if (questStep !== 0) return;
-  const guide = world.actors.find(record => record.name === GUIDE && record.root);
+  const guide = world.actors.find(record => record.guide && record.root);
   if (guide && distance(guide.root.position, player.root.position) <= 6) finishConversation();
-  else say(GUIDE + '에게 가까이 이동하세요');
+  else say(GUIDE_NAME + '에게 가까이 이동하세요');
 }
 
-function advanceQuest(step) {
+function advanceQuest(step, announce=true) {
   $('#talk').hidden = step !== 0;
   $('#quest-guide').disabled = step === 2;
   trail?.stop();
   questStep = step;
   $('#questText').textContent = [
-    'Shondoleon을 클릭해 말을 거세요.',
-    '훈련 표적을 찾아 스킬을 사용하세요.',
-    '훈련을 마쳤습니다. 마을을 둘러보세요.',
+    GUIDE_NAME+'에게 말을 거세요.',
+    '황혼의 훈련 허수아비를 찾아 기술을 사용하세요.',
+    '초소 훈련을 마쳤습니다. 황혼 평원으로 나서세요.',
   ][step];
-  if (step === 1) say(GUIDE + ' · 마을 밖 훈련 표적을 찾아보세요.');
-  if (step === 2) say('시작 마을 훈련 완료');
+  if (announce && step === 1) say(GUIDE_NAME + ' · 마을 밖 훈련 표적을 찾아보세요.');
+  if (announce && step === 2) say(QUEST_NAME+' 완료');
+  if (announce) saveProgress();
 }
 
 function damage(record, amount) {
@@ -448,11 +464,13 @@ function damage(record, amount) {
     } else {
       record.respawnAt=performance.now()+18000;
       const gain=5+(record.level||1)*3;
+      const before=levelFor(xp);
       xp+=gain;
-      $('#heroXP').textContent='XP '+xp;
-      document.dispatchEvent(new CustomEvent('frontier-loot',{detail:{id:900001,name:'사냥 전리품',
-        iconUrl:'public/icons/reward.webp',count:1}}));
-      say('경험치 +'+gain+' · 사냥 전리품 +1');
+      gold+=2+(record.level||1);
+      progressHud();
+      document.dispatchEvent(new CustomEvent('frontier-loot',{detail:huntingLoot}));
+      saveProgress();
+      say((levelFor(xp)>before ? '레벨 상승! · ' : '')+'경험치 +'+gain+' · 전리품 +1');
     }
   } else {
     record.motion.play("hit", true);
@@ -483,6 +501,9 @@ function summonFrame(dt, now) {
 }
 
 function minimap() {
+  $('#region-name').textContent=distance(player.root.position,START)<45 ? '황혼 초소' : '황혼 평원';
+  const nearby=target ?? world.actors.find(record=>record.guide);
+  $('#map-marker').textContent=nearby?.name ?? '';
   const canvas = $('#minimap');
   const ctx = canvas.getContext('2d');
   const size = canvas.width;
@@ -501,9 +522,9 @@ function minimap() {
     if (r.defeated || !r.root) continue;
     const x = center + (r.root.position.x - p.x) * scale;
     const y = center + (r.root.position.z - p.z) * scale;
-    ctx.fillStyle = r.hostile ? '#e78468' : r.name === GUIDE ? '#ffe28a' : '#aee4db';
+    ctx.fillStyle = r.hostile ? '#e78468' : r.guide ? '#ffe28a' : '#aee4db';
     ctx.beginPath();
-    ctx.arc(x, y, r.name === GUIDE ? 4 : 2.6, 0, Math.PI * 2);
+    ctx.arc(x, y, r.guide ? 4 : 2.6, 0, Math.PI * 2);
     ctx.fill();
   }
   ctx.save();
@@ -617,19 +638,24 @@ function frame(now) {
   const p = player.root.position;
   updateCamera(dt);
   trail.update(world,p,now,()=>{ if (questStep===0) finishConversation(); });
-  updateNameplates(world,camera,$('#nameplates'),GUIDE,questStep);
+  updateNameplates(world,camera,$('#nameplates'),questStep);
   sun.position.set(p.x - 12, p.y + 22, p.z + 11);
   sun.target.position.copy(p);
+  if (now>=nextSaveAt) { nextSaveAt=now+5000;saveProgress(); }
   hud(now);
   renderer.render(scene, camera);
   requestAnimationFrame(frame);
 }
 
-export async function enterVillage(selected, model, progress) {
+export async function enterVillage(selected, model, progress, saved=null) {
   profile = selected;
   skills = profile.job.skills;
-  hp = profile.maxHp;
-  mp = profile.maxMp;
+  hp = saved?.hp>0 ? Math.min(saved.hp,profile.maxHp) : profile.maxHp;
+  mp = saved?.mp==null ? profile.maxMp : Math.min(saved.mp,profile.maxMp);
+  xp=saved?.xp ?? 0;
+  gold=saved?.gold ?? 0;
+  playerId=saved?.id ?? globalThis.crypto?.randomUUID?.() ?? Date.now().toString(36)+'-'+Math.random().toString(36).slice(2);
+  if (saved?.position) yaw=saved.position.yaw;
   scene = new THREE.Scene();
   scene.background = new THREE.Color(0xa5b7ae);
   scene.fog = new THREE.FogExp2(scene.background, 0.009);
@@ -661,9 +687,16 @@ export async function enterVillage(selected, model, progress) {
     const [equipment] = await Promise.all([loadEquipment(profile.job.id), world.initialize(progress)]);
     player = world.actor(model, 1.85, profile.job.color);
     attachEquipment(player, equipment);
-    showInventory(profile, player, model, () => ({hp,mp}));
+    items=await showInventory(profile,player,model,()=>({hp,mp}),saved?.items,value=>{items=value;saveProgress();});
     player.root.rotation.y = yaw + Math.PI;
-    if (!world.place(player.root, START.x, START.z)) throw new Error('Starting terrain unavailable');
+    const spawn=saved?.hp===0 ? null : saved?.position;
+    if(spawn && world.ground(spawn.x,spawn.z)===undefined) {
+      world.fieldStarted=true;
+      await Promise.allSettled([world.loadTile(true),world.loadProps(true)]);
+    }
+    if ((!spawn || !world.place(player.root,spawn.x,spawn.z)) && !world.place(player.root,START.x,START.z)) {
+      throw new Error('Starting terrain unavailable');
+    }
     playerGround = player.root.position.y;
     for (let i = 0; i < slots.length; i++) {
       const skill = skills[i];
@@ -673,11 +706,19 @@ export async function enterVillage(selected, model, progress) {
       slots[i].title = skill.name + ' · 재사용 ' + skill.cooldown + '초';
     }
     $('#heroName').textContent = profile.name;
-    $('#heroRole').textContent = profile.race.name + ' · ' + profile.job.name + ' · Lv. 1';
-    advanceQuest(0);
+    progressHud();
+    $('#quest-speaker').textContent=GUIDE_NAME;
+    $('#quest-dialog-copy').textContent=GUIDE_DIALOG;
+    $('#quest-title').textContent=QUEST_NAME;
+    advanceQuest(saved?.quest ?? 0,false);
     world.updateActors(player.root.position, null);
     minimap();
     bindInputs();
+    saveEnabled=true;
+    saveProgress(!saved);
+    nextSaveAt=performance.now()+5000;
+    addEventListener('pagehide',()=>saveProgress());
+    document.addEventListener('visibilitychange',()=>{if(document.hidden) saveProgress();});
     layoutTimer = 0;
     hud(performance.now());
     requestAnimationFrame(frame);

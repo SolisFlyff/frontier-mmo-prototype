@@ -1,7 +1,9 @@
 import * as THREE from 'three';
-import { loadModel, rig } from './village-world.js?v=combat1';
-import { attachEquipment, loadEquipment } from './village-equipment.js?v=combat1';
-import { buildProfile, classes, races, statNames } from './village-roster.js?v=combat1';
+import { loadModel, rig } from './village-world.js?v=save1';
+import { attachEquipment, loadEquipment } from './village-equipment.js?v=save1';
+import { buildProfile, classes, races, statNames } from './village-roster.js?v=save1';
+
+import { levelFor, loadPlayer, localPlayer } from './saveManager.js?v=save1';
 
 const $ = selector => document.querySelector(selector);
 const title = $('#title-screen'), creator = $('#creator'), play = $('#play-screen');
@@ -133,7 +135,41 @@ async function renderSelection() {
   }
 }
 
+const resume=$('#resume'), guest=$('#guest');
+let saved=localPlayer();
+
+function syncTitle() {
+  resume.hidden=!saved;
+  resume.textContent=saved ? '이어서 플레이하기 ('+saved.name+' · Lv. '+levelFor(saved.xp)+' · '+classes[saved.job].name+')' : '';
+  guest.textContent=saved ? '새 캐릭터 생성 / 데이터 초기화' : '게스트 계정으로 시작';
+  guest.classList.toggle('primary',!saved);
+  guest.classList.toggle('secondary-start',Boolean(saved));
+}
+syncTitle();
+void loadPlayer().then(value=>{ if(!busy && !title.hidden){saved=value;syncTitle();} });
+
+resume.addEventListener('click',async()=>{
+  if(!saved || busy) return;
+  busy=resume.disabled=guest.disabled=true;
+  const notice=$('#title-status');
+  notice.textContent='저장한 캐릭터를 불러오는 중';
+  try {
+    const profile=buildProfile(saved.name,races[saved.race],classes[saved.job]);
+    const [avatar,game]=await Promise.all([
+      loadModel(profile.race.model),import('./village-game.js?v=save1'),
+    ]);
+    await game.enterVillage(profile,avatar,message=>{notice.textContent=message;},saved);
+    preview?.dispose();
+    preview=null;
+    show(play);
+  } catch(error) {
+    console.error(error);
+    notice.textContent='저장한 캐릭터를 불러오지 못했습니다. 다시 시도해 주세요.';
+  } finally { busy=resume.disabled=guest.disabled=false; }
+});
+
 $('#guest').addEventListener('click', () => {
+  if(saved && !confirm('새 캐릭터로 마을에 입장하면 현재 저장 데이터가 교체됩니다. 계속할까요?')) return;
   show(creator);
   if (!preview) {
     try {
@@ -174,7 +210,7 @@ form.addEventListener('submit', async event => {
   form.setAttribute('aria-busy', 'true');
   status.textContent = '마을 입장을 준비하는 중';
   try {
-    const { enterVillage } = await import('./village-game.js?v=combat1');
+    const { enterVillage } = await import('./village-game.js?v=save1');
     await enterVillage(profile, model, message => { status.textContent = message; });
     preview.dispose();
     preview = null;

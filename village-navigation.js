@@ -4,7 +4,7 @@ const position = new THREE.Vector3();
 const projected = new THREE.Vector3();
 const plates = new Map();
 
-export function updateNameplates(world, camera, layer, guide, step) {
+export function updateNameplates(world, camera, layer, step) {
   camera.updateMatrixWorld();
   const active = new Set();
   for (const actor of world.actors) {
@@ -29,7 +29,7 @@ export function updateNameplates(world, camera, layer, guide, step) {
     projected.copy(position).project(camera);
     plate.hidden = projected.z < -1 || projected.z > 1 || Math.abs(projected.x)>1 || Math.abs(projected.y)>1;
     if (!plate.hidden) {
-      plate.firstChild.textContent = actor.name === guide && step < 2 ? (step ? '?' : '!') : '';
+      plate.firstChild.textContent = actor.guide && step < 2 ? (step ? '?' : '!') : '';
       plate.style.left = (projected.x*50+50)+'%';
       plate.style.top = (50-projected.y*50)+'%';
       plate.style.zIndex = String(1000-Math.floor(position.distanceTo(camera.position)));

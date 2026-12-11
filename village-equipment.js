@@ -1,7 +1,8 @@
 import * as THREE from 'three';
-import { loadModel, rig } from './village-world.js?v=combat1';
+import { loadModel, rig } from './village-world.js?v=save1';
 
 const directory = 'public/quality/equipment/';
+export const huntingLoot = {id:900001,name:'황혼 평원 전리품',iconUrl:'public/icons/reward.webp',count:1};
 const defaults = [[9601,9602],[9601,9605],[9603],[9604],[9604],[9604]];
 const visuals = {
   9601: ['sword',124,.30], 9605: ['dagger-left',126,.47],
@@ -164,7 +165,7 @@ function statText(item) {
   ].filter(Boolean).join(' · ');
 }
 
-export async function showInventory(profile, actor, model, vitals) {
+export async function showInventory(profile, actor, model, vitals, savedItems, onChange) {
   const dialog=document.getElementById('inventory');
   const host=document.getElementById('inventory-preview');
   const bag=document.getElementById('inventory-items');
@@ -177,11 +178,25 @@ export async function showInventory(profile, actor, model, vitals) {
   let preview, current, equipment=[], revision=0;
   note.textContent='시작 장비 불러오는 중';
   try {
-    inventory ??= fetch(new URL(directory+'starter.json?v=steady1',import.meta.url)).then(response=>{
+    inventory ??= fetch(new URL(directory+'starter.json?v=save1',import.meta.url)).then(response=>{
       if (!response.ok) throw new Error('Inventory HTTP '+response.status);
       return response.json();
     });
-    const items=(await inventory)[job.id].map(item=>({...item,equipped:item.bag===254}));
+    const defaults=(await inventory)[job.id];
+    const items=defaults.map(item=>({...item,equipped:item.bag===254}));
+    if(savedItems) {
+      const byId=new Map(savedItems.map(item=>[item.id,item]));
+      for(const item of items) {
+        const saved=byId.get(item.id);
+        if(saved) {
+          item.count=saved.count;
+          item.equipped=saved.equipped && (item.bag===254 || item.gear);
+        }
+      }
+      const loot=byId.get(900001);
+      if(loot?.count) items.push({...huntingLoot,count:loot.count,equipped:false});
+    }
+    const snapshot=()=>items.map(({id,count,equipped})=>({id,count,equipped:Boolean(equipped)}));
     note.textContent=job.id===2 ? '훈련용 석궁 슬롯은 웹용 활과 화살통으로 표시됩니다.' : '';
     const gear=item=>Boolean(item&&(item.bag===254||item.gear));
     const bySlot=i=>items.find(item=>item.equipped&&item.slot===i);
@@ -219,6 +234,7 @@ export async function showInventory(profile, actor, model, vitals) {
         item.equipped=true;
       } else item.equipped=false;
       render();
+      onChange(snapshot());
       action.focus();
       const ticket=++revision;
       const next=await loadEquipment(job.id,items.filter(entry=>entry.equipped).map(entry=>entry.id));
@@ -286,6 +302,7 @@ export async function showInventory(profile, actor, model, vitals) {
       if(stack) stack.count+=loot.count;
       else items.push({...loot,equipped:false});
       render();
+      onChange(snapshot());
     });
     render();
     openPreview();
@@ -295,9 +312,11 @@ export async function showInventory(profile, actor, model, vitals) {
       attachEquipment(actor,equipment);
       if(preview) attachEquipment(preview.actor,equipment);
     }
+    return snapshot();
   } catch(error) {
     inventory=null;
     note.textContent='시작 장비 데이터를 불러오지 못했습니다.';
     console.warn(error);
+    return savedItems;
   }
 }

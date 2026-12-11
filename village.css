@@ -109,3 +109,5 @@
 .skills .short-mana::after{content:'';position:absolute;inset:0;border-radius:50%;border:2px solid #92c9ff;background:#2976c457;pointer-events:none}
 @media(pointer:coarse) and (orientation:landscape){.skills{right:max(16px,env(safe-area-inset-right));bottom:max(9px,env(safe-area-inset-bottom))}}
 @media(max-height:510px) and (orientation:landscape){.navigator #inventory-open{position:absolute;top:0;right:calc(100% + 8px);white-space:nowrap}.skills{--unit:clamp(42px,10.5vh,53px)}}
+.secondary-start{display:block;margin:.7rem auto 0;font-size:.77rem;background:transparent;color:var(--subtle)}
+#map-marker{display:block;color:var(--gold);font-size:.67rem;overflow-wrap:anywhere}

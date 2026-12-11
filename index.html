@@ -6,11 +6,11 @@
   <link rel="manifest" href="./manifest.json">
   <link rel="icon" href="data:,">
   <title>Frontier — 황혼 평원</title>
-  <link rel="stylesheet" href="./village.css?v=combat1">
+  <link rel="stylesheet" href="./village.css?v=save1">
   <script type="importmap">{"imports":{"three":"./vendor/three.module.js"}}</script>
   <script type="module">
     const guest = document.getElementById('guest');
-    import('./character-creation.js?v=combat1').then(() => { guest.disabled = false; }).catch(error => {
+    import('./character-creation.js?v=save1').then(() => { guest.disabled = false; }).catch(error => {
       console.error(error);
       document.getElementById('title-status').textContent = '게임 모듈을 불러오지 못했습니다. 다시 시도해 주세요.';
       guest.disabled = false;
@@ -26,6 +26,7 @@
         <p class="subtitle">황혼 평원</p>
         <h1 id="title">Frontier</h1>
         <p class="title-description">새로운 방랑자의 여정이 시작됩니다.</p>
+        <button id="resume" class="primary" type="button" hidden>이어서 플레이하기</button>
         <button id="guest" class="primary" type="button" disabled>게스트 계정으로 시작</button>
         <p class="hint">회원가입 없이 시작합니다.</p>
         <p id="title-status" class="hint" role="status"></p>
@@ -58,11 +59,11 @@
       </div>
     </section>
 
-    <section id="play-screen" class="play" hidden aria-label="시작 마을">
+    <section id="play-screen" class="play" hidden aria-label="황혼 평원">
       <div id="game"></div>
       <div id="nameplates" aria-hidden="true"></div>
       <section class="panel vitals" aria-label="캐릭터 상태">
-        <div class="name-row"><b id="heroName"></b><span id="heroRole"></span><span id="heroXP">XP 0</span></div>
+        <div class="name-row"><b id="heroName"></b><span id="heroRole"></span><span id="heroXP">경험치 0 · 0 골드</span><span id="save-status" role="status"></span></div>
         <div class="label"><span>체력</span><span id="hptext"></span></div>
         <div class="bar"><i id="hp" class="hp"></i></div>
         <div class="label"><span>마나</span><span id="mptext"></span></div>
@@ -71,10 +72,10 @@
       <aside class="navigator">
         <section class="panel map-panel" aria-label="미니맵">
           <canvas id="minimap" width="148" height="148" aria-label="현재 위치와 주변 NPC"></canvas>
-          <strong>시작 마을</strong>
+          <strong id="region-name">황혼 초소</strong><small id="map-marker"></small>
         </section>
         <section class="panel quest" aria-label="퀘스트 안내">
-          <button id="quest-guide" type="button">첫걸음 · 길 안내 <span id="quest-distance"></span></button>
+          <button id="quest-guide" type="button"><span id="quest-title">황혼 초소의 첫걸음</span> · 길 안내 <span id="quest-distance"></span></button>
           <p id="questText" aria-live="polite"></p><button id="talk" type="button">대화 · E</button>
         </section>
         <button id="inventory-open" type="button">가방 / 장비 (I)</button>
@@ -106,8 +107,8 @@
       </dialog>
       <dialog id="quest-dialog" aria-labelledby="quest-speaker">
         <form method="dialog">
-          <h2 id="quest-speaker">Shondoleon</h2>
-          <p>마을 밖 훈련 표적을 찾아 스킬을 사용해 보세요.</p>
+          <h2 id="quest-speaker">경비대장 숀돌레온</h2>
+          <p id="quest-dialog-copy"></p>
           <button type="submit">확인</button>
         </form>
       </dialog>

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { localizedNpc } from './localization.js?v=save1';
 import { GLTFLoader } from './vendor/GLTFLoader.js';
 import { clone } from './vendor/SkeletonUtils.js';
 
@@ -6,7 +7,7 @@ const base = new URL('./', import.meta.url);
 const loader = new GLTFLoader();
 const models = new Map();
 export const START = new THREE.Vector3(3664.405, 0, -557.2542);
-export const GUIDE = 'Shondoleon';
+
 
 const mediaRoot = new URL('https://media.githubusercontent.com/media/SolisFlyff/frontier-mmo-prototype/main/');
 const magic = 0x46546c67;
@@ -155,7 +156,7 @@ export class World {
       loadModel('public/quality/actors/Monster_1008522.glb'),
       loadModel('public/quality/actors/Monster_1008523.glb'),
       resource('output/spawns.json', 'json'),
-      resource('public/village/monsters.json?v=play2', 'json'),
+      resource('public/village/monsters.json?v=save1', 'json'),
       this.loadTile(),
     ]);
     this.characters = [npcA, npcB];
@@ -165,11 +166,10 @@ export class World {
       ...spawns.records
         .filter(s => s.map_id === 0 && [0, 3, 7].includes(s.npc_type) && s.name && s.name !== '_' && s.position && nearStart(s.position))
         .map(s => ({
-          id: 'npc:' + s.source + ':' + s.record_index, name: s.name,
+          id: 'npc:' + s.source + ':' + s.record_index, ...localizedNpc(s),
           x: s.position.x, z: -s.position.z, direction: s.direction,
-          title: s.title, level: s.level,
+          level: s.level,
           variant: s.template_id % 2, hostile: s.npc_type === 7 && /^Training /i.test(s.name),
-          practice: s.npc_type === 7 && /^Training /i.test(s.name),
         })),
       ...monsters.filter(s => Math.abs((this.ground(s.x, s.z) ?? Infinity) - s.sourceY) < 10),
     ];
