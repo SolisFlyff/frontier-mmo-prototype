@@ -1,19 +1,20 @@
-import { toggleHudDialog } from './hud-dialogs.js?v=pageshttps1';
-import { advancement, attributes } from './frontier-progression.js?v=pageshttps1';
-import { progressionPanels } from './progression-panels.js?v=pageshttps1';
-import { vanity } from './frontier-vanity.js?v=pageshttps1';
-import { floatingText, setupChat } from './battleHud.js?v=pageshttps1';
-import { makePipeline } from './village-render.js?v=pageshttps1';
-import { combatEffects } from './combatEffects.js?v=pageshttps1';
-import { sound } from './soundManager.js?v=pageshttps1';
-import { description, power, skillState } from './frontier-skills.js?v=pageshttps1';
+import {connectWorld} from './multiplayer.js?v=multi1';
+import { toggleHudDialog } from './hud-dialogs.js?v=multi1';
+import { advancement, attributes } from './frontier-progression.js?v=multi1';
+import { progressionPanels } from './progression-panels.js?v=multi1';
+import { vanity } from './frontier-vanity.js?v=multi1';
+import { floatingText, setupChat } from './battleHud.js?v=multi1';
+import { makePipeline } from './village-render.js?v=multi1';
+import { combatEffects } from './combatEffects.js?v=multi1';
+import { sound } from './soundManager.js?v=multi1';
+import { description, power, skillState } from './frontier-skills.js?v=multi1';
 import * as THREE from 'three';
-import { QuestTrail, updateNameplates } from './village-navigation.js?v=pageshttps1';
-import { World, START } from './village-world.js?v=pageshttps1';
-import { attachEquipment, loadEquipment, showInventory } from './village-equipment.js?v=pageshttps1';
+import { QuestTrail, updateNameplates } from './village-navigation.js?v=multi1';
+import { World, START } from './village-world.js?v=multi1';
+import { attachEquipment, loadEquipment, showInventory } from './village-equipment.js?v=multi1';
 
-import { BASTION, chapters, GUIDE_NAME, questState, rewardItem, SANCTUARY, TITLE } from './frontier-quests.js?v=pageshttps1';
-import { levelFor, writePlayer } from './saveManager.js?v=pageshttps1';
+import { BASTION, chapters, GUIDE_NAME, questState, rewardItem, SANCTUARY, TITLE } from './frontier-quests.js?v=multi1';
+import { levelFor, writePlayer } from './saveManager.js?v=multi1';
 
 const $ = selector => document.querySelector(selector);
 let scene, targetMarker;
@@ -59,6 +60,7 @@ const turn = new THREE.Quaternion();
 const upAxis = new THREE.Vector3(0,1,0);
 let auto = false, attackUntil = 0, basicUntil = 0;
 let dodgeUntil = 0, dodgeReady = 0, xp = 0, gold = 0;
+let multiplayer, networkAction=0, networkMotion='idle';
 let playerId, items, saveEnabled = false, nextSaveAt = 0;
 function saveProgress(replace=false) {
   if(!saveEnabled || !player || !profile) return;
@@ -214,6 +216,7 @@ function cast(skill,index,now,quiet=false) {
   mp-=skill.cost;
   const origin=player.root.position;
   const rates=[1.38,1.17,1.32,1.08];
+  networkAction++;networkMotion=index<0?'attack':'skill';
   player.motion.play(index<0?'attack':'skill',true,(rates[index]??1.2)*battleStats.haste);
   if(index>=0){
     const heading=player.root.rotation.y;
@@ -956,6 +959,7 @@ function frame(now) {
   shakes.y=Math.cos(now*.153)*amplitude*.56;
   camera.position.add(shakes);
   updateNameplates(world,camera,$('#nameplates'),quest.phase);
+  multiplayer?.update(elapsed,now,camera);
   floating.update(camera,now);
   sun.position.set(p.x - 12, p.y + 22, p.z + 11);
   sun.target.position.copy(p);
@@ -1036,6 +1040,13 @@ export async function enterVillage(selected, model, progress, saved=null) {
     updateSkillSlots();
     floating=floatingText($('#battle-floats'));
     chat=setupChat({author:profile.name,onSay:text=>floating.show(text,()=>player.root.position,'speech',4200)});
+    multiplayer=connectWorld({profile,world,scene,layer:$('#nameplates'),floating,read:()=>{
+      const {x,y,z}=player.root.position;
+      const speed=velocity.length();
+      return {x,y,z,yaw:player.root.rotation.y,
+        action:networkAction,motion:performance.now()<attackUntil?networkMotion:speed>4.35?'run':speed>.3?'walk':'idle',
+        riding,wearing:growth.wearing,gear:player.networkGear??[],guild:growth.guild?.name??''};
+    }});
     document.addEventListener('frontier-loot',event=>{
       const loot=Array.isArray(event.detail)?event.detail:[event.detail];
       if(loot.some(item=>item?.name))sound.play('loot');

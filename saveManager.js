@@ -1,3 +1,4 @@
+import {backendBase,guestToken} from './backend-client.js?v=multi1';
 import { advancement } from './frontier-progression.js?v=expansion1';
 import { questState } from './frontier-quests.js?v=expansion1';
 
@@ -35,22 +36,23 @@ export function localPlayer() {
   catch { return null; }
 }
 
-const staticPages=location.hostname.endsWith('.github.io');
-const apiBase=new URL('./api/player/',import.meta.url);
+const backend=backendBase();
+const apiBase=backend&&new URL('api/player/',backend);
+const token=apiBase&&guestToken();
 let pending, syncing=false, retryAt=0;
 
 async function upload() {
-  if(staticPages || syncing || !pending || Date.now()<retryAt) return;
+  if(!token || syncing || !pending || Date.now()<retryAt) return;
   syncing=true;
   const current=pending;
   pending=null;
   try {
     const response=await fetch(new URL('save',apiBase),{
-      method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},
+      method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},
       body:JSON.stringify(current),keepalive:true,signal:AbortSignal.timeout(5000),
     });
-    if(!response.ok) retryAt=Date.now()+60_000;
-  } catch { retryAt=Date.now()+30_000; }
+    if(!response.ok&&response.status!==409){pending??=current;retryAt=Date.now()+30_000;}
+  } catch { pending??=current;retryAt=Date.now()+30_000; }
   finally {
     syncing=false;
     if(pending && Date.now()>=retryAt) void upload();
@@ -58,10 +60,10 @@ async function upload() {
 }
 
 export async function loadPlayer() {
-  if(staticPages) return localPlayer();
+  if(!token) return localPlayer();
   try {
-    const response=await fetch(new URL('load',apiBase),{credentials:'same-origin',cache:'no-store',
-      headers:{Accept:'application/json'},signal:AbortSignal.timeout(3000)});
+    const response=await fetch(new URL('load',apiBase),{cache:'no-store',
+      headers:{Accept:'application/json',Authorization:'Bearer '+token},signal:AbortSignal.timeout(3000)});
     if(response.status===404 || response.status===405) retryAt=Date.now()+60_000;
     if(response.ok && response.headers.get('content-type')?.includes('application/json')){
       const data=await response.json();

@@ -1,10 +1,14 @@
-﻿{
+{
   "name": "frontier-4story-bridge",
   "private": true,
   "scripts": {
     "start": "node 4story_bridge.js"
   },
   "dependencies": {
+    "mssql": "^12.8.4",
     "ws": "^8.22.2"
+  },
+  "optionalDependencies": {
+    "msnodesqlv8": "^6.3.0"
   }
 }

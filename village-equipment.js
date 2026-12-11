@@ -1,8 +1,8 @@
-import { vanity } from './frontier-vanity.js?v=pageshttps1';
-import { actorMaterial } from './village-render.js?v=pageshttps1';
+import { vanity } from './frontier-vanity.js?v=multi1';
+import { actorMaterial } from './village-render.js?v=multi1';
 import * as THREE from 'three';
-import { loadModel, rig } from './village-world.js?v=pageshttps1';
-import { rewardItem } from './frontier-quests.js?v=pageshttps1';
+import { loadModel, rig } from './village-world.js?v=multi1';
+import { rewardItem } from './frontier-quests.js?v=multi1';
 
 const directory = 'public/quality/equipment/';
 
@@ -273,8 +273,10 @@ export async function showInventory(profile, actor, model, vitals, savedItems, o
       onChange(snapshot());
       action.focus();
       const ticket=++revision;
-      const next=await loadEquipment(job.id,equippedVisuals());
+      const worn=equippedVisuals();
+      const next=await loadEquipment(job.id,worn);
       if(ticket!==revision) return;
+      actor.networkGear=worn;
       equipment=next;
       attachEquipment(actor,equipment);
       if(preview) attachEquipment(preview.actor,equipment);
@@ -347,8 +349,10 @@ export async function showInventory(profile, actor, model, vitals, savedItems, o
     });
     render();
     openPreview();
-    const initial=await loadEquipment(job.id,equippedVisuals());
+    const worn=equippedVisuals();
+    const initial=await loadEquipment(job.id,worn);
     if (!revision) {
+      actor.networkGear=worn;
       equipment=initial;
       attachEquipment(actor,equipment);
       if(preview) attachEquipment(preview.actor,equipment);
