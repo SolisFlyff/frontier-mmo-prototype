@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import {backendBase,guestToken} from './backend-client.js?v=multi1';
 import {loadModel} from './village-world.js?v=multi1';
 import {loadEquipment,attachEquipment} from './village-equipment.js?v=multi1';
-import {buildProfile} from './village-roster.js?v=multi1';
+import {races,classes} from './village-roster.js?v=multi1';
 import {vanity} from './frontier-vanity.js?v=multi1';
 
 export function connectWorld({profile,world,scene,layer,floating,read}){
@@ -58,11 +58,11 @@ export function connectWorld({profile,world,scene,layer,floating,read}){
     layer.append(label);
     peer={state,label,caption};
     peers.set(state.id,peer);
-    const remote=buildProfile(state.name,state.race,state.job);
-    loadModel(remote.race.model).then(model=>{
+    const race=races[state.race],job=classes[state.job];
+    loadModel(race.model).then(model=>{
       if(peers.get(state.id)!==peer)return;
       const current=peer.state;
-      peer.actor=world.actor(model,1.85,remote.job.color);
+      peer.actor=world.actor(model,1.85,job.color);
       peer.actor.root.position.set(current.x,current.y,current.z);
       peer.actor.root.rotation.y=current.yaw;
       updateLook(peer);
