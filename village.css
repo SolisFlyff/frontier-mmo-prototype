@@ -245,3 +245,10 @@
 }
 
 #auto-move-status{position:absolute;z-index:8;left:50%;top:54px;transform:translateX(-50%);margin:0;padding:.35rem .75rem;border:1px solid #bc9a59;border-radius:20px;background:#101725d9;color:#ffe4a0;font-size:.72rem;white-space:nowrap;pointer-events:none}
+
+#account-panel{margin:.7rem auto 0;font-size:.82rem}
+#account-panel summary{cursor:pointer;color:var(--gold)}
+#account-panel form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.35rem;margin-top:.45rem}
+#account-panel label{display:grid;gap:.12rem;text-align:left}
+#account-panel input{width:100%;min-width:0}
+#saved-characters{max-width:100%;margin:.35rem auto}

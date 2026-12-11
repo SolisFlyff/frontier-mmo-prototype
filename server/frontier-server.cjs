@@ -42,6 +42,27 @@ function makeServer(store,env=process.env){
     if(ws.readyState===WebSocket.OPEN&&ws.bufferedAmount<128*1024)ws.send(JSON.stringify(data));
   };
   const broadcast=(sender,data)=>{for(const ws of peers.values())if(ws!==sender)send(ws,data);};
+  const attempts=new Map();
+  function limit(req){
+    const now=Date.now();
+    for(const [ip,bucket] of attempts)if(now>=bucket.until)attempts.delete(ip);
+    const local=req.socket.remoteAddress==='127.0.0.1'||req.socket.remoteAddress==='::1';
+    const ip=(local&&req.headers['x-forwarded-for']?.split(',')[0].trim())||req.socket.remoteAddress;
+    const bucket=attempts.get(ip)||{count:0,until:now+60000};
+    if(!attempts.has(ip)&&attempts.size>=2048)return false;
+    attempts.set(ip,bucket);
+    return ++bucket.count<=12;
+  }
+  async function body(req){
+    let size=0;const chunks=[];
+    for await(const chunk of req){
+      size+=chunk.length;
+      if(size>maxBody){const error=Error('payload');error.status=413;throw error;}
+      chunks.push(chunk);
+    }
+    try{return JSON.parse(Buffer.concat(chunks));}
+    catch{const error=Error('json');error.status=400;throw error;}
+  }
   const handler=async(req,res)=>{
     const origin=req.headers.origin, path=new URL(req.url,'http://localhost').pathname;
     const answer=(status,value)=>{res.writeHead(status,{'Content-Type':'application/json','Cache-Control':'no-store'});res.end(value===undefined?'':JSON.stringify(value));};
@@ -53,26 +74,45 @@ function makeServer(store,env=process.env){
       res.setHeader('Access-Control-Allow-Headers','Authorization, Content-Type');
       return answer(204);
     }
-    if(req.method==='GET'&&path==='/health')return answer(200,{ok:true,web:true});
-    if(!['/api/player/load','/api/player/save'].includes(path)){
-      if(await web(req,res,path))return;
-      return answer(404);
-    }
-    const hash=digest(req.headers.authorization?.slice(7));
-    if(!req.headers.authorization?.startsWith('Bearer ')||!hash)return answer(401,{error:'credential'});
+    if(req.method==='GET'&&path==='/health')return answer(200,{ok:true,web:true,schema:"FrontierMMO"});
     try{
-      if(req.method==='GET'&&path.endsWith('/load'))return answer(200,{player:await store.load(hash)});
-      if(req.method!=='POST'||!path.endsWith('/save'))return answer(405);
-      let size=0;const chunks=[];
-      for await(const chunk of req){
-        size+=chunk.length;if(size>maxBody)return answer(413);
-        chunks.push(chunk);
+      if(/^\/api\/account\/(login|register)$/.test(path)&&req.method==='POST'){
+        if(!limit(req))return answer(429,{error:'rate'});
+        const data=await body(req),name=data?.login?.toLowerCase?.(),password=data?.password;
+        if(typeof name!=='string'||!/^[a-z0-9_]{3,32}$/.test(name)||typeof password!=='string'||
+           password.length<10||password.length>128)return answer(400,{error:'credentials'});
+        const register=path.endsWith('/register');
+        const session=await store.authenticate(name,password,register);
+        return session?answer(200,{token:session}):answer(register?409:401,{error:'credentials'});
       }
-      let player;
-      try{player=snapshot(JSON.parse(Buffer.concat(chunks)));}catch{}
+      const legacy=path.startsWith('/api/player/');
+      if(!legacy&&!path.startsWith('/api/character/')&&path!=='/api/account/logout'){
+        if(await web(req,res,path))return;
+        return answer(404);
+      }
+      const [scheme,secret]=req.headers.authorization?.split(' ')||[];
+      const key=digest(secret);
+      if(!key||!['Bearer','Guest'].includes(scheme))return answer(401,{error:'credential'});
+      const guest=scheme==='Guest'||legacy;
+      const account=guest?key:await store.session(key);
+      if(!account)return answer(401,{error:'session'});
+      if(path==='/api/account/logout'&&req.method==='POST'&&!guest){
+        await store.logout(key);
+        return answer(204);
+      }
+      if(req.method==='GET'&&path.endsWith('/load')){
+        const characters=await store.list(account,guest);
+        return answer(200,{player:characters[0]||null,characters});
+      }
+      if(req.method!=='POST'||!/(save|create)$/.test(path))return answer(405);
+      const player=snapshot(await body(req));
       if(!player)return answer(400,{error:'snapshot'});
-      return answer(await store.save(hash,player)?200:409,{ok:true});
-    }catch(error){console.error('Player storage:',error.code||error.message);return answer(503,{error:'storage'});}
+      return answer(await store.save(account,player,path.endsWith('/create'))?200:409,{ok:true});
+    }catch(error){
+      if(error.status)return answer(error.status,{error:error.message});
+      console.error('Player storage:',error.code||error.message);
+      return answer(503,{error:'storage'});
+    }
   };
   const tls=env.FRONTIER_TLS_CERT&&env.FRONTIER_TLS_KEY;
   const server=tls?createTlsServer({cert:readFileSync(env.FRONTIER_TLS_CERT),key:readFileSync(env.FRONTIER_TLS_KEY)},handler):createServer(handler);
@@ -84,18 +124,22 @@ function makeServer(store,env=process.env){
   });
   sockets.on('connection',ws=>{
     const id=randomUUID();
-    let hash,profile,state,lastState=0,lastChat=0;
+    let hash,profile,state,joining=false,lastState=0,lastChat=0;
     ws.alive=true;
     const timeout=setTimeout(()=>ws.close(1008,'login required'),5000);
     ws.on('pong',()=>{ws.alive=true;});
     ws.on('error',()=>{});
-    ws.on('message',raw=>{
+    ws.on('message',async raw=>{
       let msg;try{msg=JSON.parse(raw);}catch{return;}
       if(!msg||typeof msg!=='object')return;
       if(!profile){
         const credential=digest(msg.token);
         if(msg.type!=='join'||!credential||!identity(msg))return ws.close(1008,'invalid join');
-        hash=credential;
+        if(joining)return;
+        joining=true;
+        try{hash=msg.account===true?await store.session(credential):credential;}
+        catch{return ws.close(1011,'storage unavailable');}
+        if(!hash||ws.readyState!==WebSocket.OPEN)return ws.close(1008,'invalid session');
         peers.get(hash)?.close(4001,'new connection');
         profile={id,name:msg.name,race:msg.race,job:msg.job};
         peers.set(hash,ws);

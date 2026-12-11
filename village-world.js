@@ -1,4 +1,4 @@
-import { actorMaterial, terrainNormal } from './village-render.js?v=duckhttps1';
+import { actorMaterial, terrainNormal } from './village-render.js?v=accounts1';
 import * as THREE from 'three';
 import { GLTFLoader } from './vendor/GLTFLoader.js';
 import { clone } from './vendor/SkeletonUtils.js';

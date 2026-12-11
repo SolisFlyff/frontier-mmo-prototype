@@ -1,10 +1,11 @@
-import { sound } from './soundManager.js?v=duckhttps1';
+import {accountSession,backendBase,signIn,signOut} from './backend-client.js?v=accounts1';
+import { sound } from './soundManager.js?v=accounts1';
 import * as THREE from 'three';
-import { loadModel, rig } from './village-world.js?v=duckhttps1';
-import { attachEquipment, loadEquipment } from './village-equipment.js?v=duckhttps1';
-import { buildProfile, classes, races, statNames } from './village-roster.js?v=duckhttps1';
+import { loadModel, rig } from './village-world.js?v=accounts1';
+import { attachEquipment, loadEquipment } from './village-equipment.js?v=accounts1';
+import { buildProfile, classes, races, statNames } from './village-roster.js?v=accounts1';
 
-import { levelFor, loadPlayer, localPlayer } from './saveManager.js?v=duckhttps1';
+import { levelFor, loadCharacters, localPlayer, selectPlayer } from './saveManager.js?v=accounts1';
 
 document.addEventListener('pointerdown',()=>{ if(!sound.context || sound.context.state!=='running') void sound.start(); },{passive:true});
 document.addEventListener('click',event=>{
@@ -144,17 +145,64 @@ async function renderSelection() {
 }
 
 const resume=$('#resume'), guest=$('#guest');
-let saved=localPlayer();
+let saved=localPlayer(),characters=saved?[saved]:[],loadRequest=0;
+const picker=$('#saved-characters'),accountPanel=$('#account-panel'),accountForm=$('#account-form');
+accountPanel.hidden=!backendBase();
+
+async function refreshCharacters(){
+  const requestId=++loadRequest;
+  const entries=await loadCharacters();
+  if(requestId!==loadRequest||busy||title.hidden)return;
+  characters=entries;
+  saved=entries[0]??null;
+  syncTitle();
+}
+picker.onchange=()=>{saved=characters.find(player=>player.id===picker.value)??null;syncTitle();};
+accountForm.onsubmit=async event=>{
+  event.preventDefault();
+  if(busy)return;
+  busy=true;
+  const notice=$('#account-status');
+  const data=new FormData(accountForm);
+  const register=event.submitter?.value==='register';
+  notice.textContent='서버 연결 중…';
+  try{
+    await signIn(String(data.get('login')).trim(),String(data.get('password')),register);
+    accountForm.reset();
+    characters=[];saved=localPlayer();
+    notice.textContent=register?'계정을 만들었습니다.':'로그인했습니다.';
+    syncTitle();
+  }catch(error){
+    notice.textContent=error.message==='409'?'이미 사용 중인 계정 ID입니다.':
+      error.message==='401'?'계정 ID 또는 비밀번호가 올바르지 않습니다.':
+      error.message==='429'?'잠시 후 다시 시도해 주세요.':'계정 서버에 연결하지 못했습니다.';
+  }finally{busy=false;void refreshCharacters();}
+};
+$('#account-logout').onclick=async()=>{
+  if(busy)return;
+  busy=true;
+  await signOut();
+  saved=localPlayer();characters=saved?[saved]:[];
+  $('#account-status').textContent='';
+  busy=false;syncTitle();void refreshCharacters();
+};
 
 function syncTitle() {
+  const account=accountSession();
+  accountForm.hidden=Boolean(account);
+  $('#account-logout').hidden=!account;
+  $('#account-name').textContent=account?'계정 · '+account.login:'';
+  picker.replaceChildren(...characters.map(player=>new Option(player.name+' · Lv. '+levelFor(player.xp),player.id)));
+  picker.hidden=characters.length<2;
+  if(saved)picker.value=saved.id;
   resume.hidden=!saved;
   resume.textContent=saved ? '이어서 플레이하기 ('+saved.name+' · Lv. '+levelFor(saved.xp)+' · '+classes[saved.job].name+')' : '';
-  guest.textContent=saved ? '새 캐릭터 생성 / 데이터 초기화' : '게스트 계정으로 시작';
+  guest.textContent=account?'새 캐릭터 생성':saved?'새 게스트 캐릭터 생성':'게스트 계정으로 시작';
   guest.classList.toggle('primary',!saved);
   guest.classList.toggle('secondary-start',Boolean(saved));
 }
 syncTitle();
-void loadPlayer().then(value=>{ if(!busy && !title.hidden){saved=value;syncTitle();} });
+void refreshCharacters();
 
 resume.addEventListener('click',async()=>{
   if(!saved || busy) return;
@@ -164,8 +212,9 @@ resume.addEventListener('click',async()=>{
   try {
     const profile=buildProfile(saved.name,races[saved.race],classes[saved.job]);
     const [avatar,game]=await Promise.all([
-      loadModel(profile.race.model),import('./village-game.js?v=duckhttps1'),
+      loadModel(profile.race.model),import('./village-game.js?v=accounts1'),
     ]);
+    selectPlayer(saved);
     await game.enterVillage(profile,avatar,message=>{notice.textContent=message;},saved);
     preview?.dispose();
     preview=null;
@@ -177,7 +226,7 @@ resume.addEventListener('click',async()=>{
 });
 
 $('#guest').addEventListener('click', () => {
-  if(saved && !confirm('새 캐릭터로 마을에 입장하면 현재 저장 데이터가 교체됩니다. 계속할까요?')) return;
+  if(busy)return;
   show(creator);
   if (!preview) {
     try {
@@ -218,7 +267,7 @@ form.addEventListener('submit', async event => {
   form.setAttribute('aria-busy', 'true');
   status.textContent = '마을 입장을 준비하는 중';
   try {
-    const { enterVillage } = await import('./village-game.js?v=duckhttps1');
+    const { enterVillage } = await import('./village-game.js?v=accounts1');
     await enterVillage(profile, model, message => { status.textContent = message; });
     preview.dispose();
     preview = null;

@@ -1,13 +1,13 @@
 import * as THREE from 'three';
-import {backendBase,guestToken} from './backend-client.js?v=duckhttps1';
-import {loadModel} from './village-world.js?v=duckhttps1';
-import {loadEquipment,attachEquipment} from './village-equipment.js?v=duckhttps1';
-import {races,classes} from './village-roster.js?v=duckhttps1';
-import {vanity} from './frontier-vanity.js?v=duckhttps1';
+import {backendBase,sessionCredential} from './backend-client.js?v=accounts1';
+import {loadModel} from './village-world.js?v=accounts1';
+import {loadEquipment,attachEquipment} from './village-equipment.js?v=accounts1';
+import {races,classes} from './village-roster.js?v=accounts1';
+import {vanity} from './frontier-vanity.js?v=accounts1';
 
 export function connectWorld({profile,world,scene,layer,floating,read}){
-  const base=backendBase(),token=base&&guestToken();
-  if(!token)return null;
+  const base=backendBase(),credential=base&&sessionCredential();
+  if(!credential)return null;
   const url=new URL('world',base);
   url.protocol=url.protocol==='https:'?'wss:':'ws:';
   const peers=new Map(), project=new THREE.Vector3(), previous=new THREE.Vector3();
@@ -72,7 +72,7 @@ export function connectWorld({profile,world,scene,layer,floating,read}){
   function connect(){
     if(closed)return;
     socket=new WebSocket(url);
-    socket.onopen=()=>socket.send(JSON.stringify({type:'join',token,name:profile.name,race:profile.race.id,job:profile.job.id}));
+    socket.onopen=()=>socket.send(JSON.stringify({type:'join',token:credential.token,account:credential.account,name:profile.name,race:profile.race.id,job:profile.job.id}));
     socket.onmessage=event=>{
       let msg;try{msg=JSON.parse(event.data);}catch{return;}
       if(msg.type==='welcome'){ready=true;retry=1000;lastSend=0;}

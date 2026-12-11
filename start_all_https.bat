@@ -9,7 +9,7 @@ if not exist "%CADDY%" (
 )
 "%CADDY%" validate --adapter caddyfile --config "%CADDY_CONFIG%"
 if errorlevel 1 goto failed
-curl.exe -fsS --max-time 3 http://127.0.0.1:8090/health | findstr /c:"web" >nul
+curl.exe -fsS --max-time 3 http://127.0.0.1:8090/health | findstr /c:"FrontierMMO" >nul
 if not errorlevel 1 goto proxy
 curl.exe -fsS --max-time 3 http://127.0.0.1:8090/health >nul 2>nul
 if not errorlevel 1 (
@@ -18,7 +18,7 @@ if not errorlevel 1 (
 )
 start "Frontier game server" /min cmd.exe /c call "%~dp0start_game_server.bat"
 for /l %%I in (1,1,35) do (
-  curl.exe -fsS --max-time 2 http://127.0.0.1:8090/health 2>nul | findstr /c:"web" >nul
+  curl.exe -fsS --max-time 2 http://127.0.0.1:8090/health 2>nul | findstr /c:"FrontierMMO" >nul
   if not errorlevel 1 goto proxy
   timeout /t 2 /nobreak >nul
 )

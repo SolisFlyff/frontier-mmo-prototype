@@ -1,4 +1,4 @@
-﻿import {backendOrigin} from './backend-config.js?v=multi1';
+import {backendOrigin} from './backend-config.js?v=multi1';
 
 const localHosts=new Set(['localhost','127.0.0.1','[::1]']);
 export function backendBase(){
@@ -21,4 +21,37 @@ export function guestToken(){
     localStorage.setItem(key,token);
     return token;
   }catch{return null;}
+}
+
+const sessionKey='frontier.account.v1';
+export function accountSession(){
+  try{
+    const saved=JSON.parse(localStorage.getItem(sessionKey));
+    return /^[a-z0-9_]{3,32}$/.test(saved?.login??'')&&/^[a-f0-9]{64}$/.test(saved?.token??'')?saved:null;
+  }catch{return null;}
+}
+
+export function sessionCredential(){
+  const account=accountSession();
+  return account ? {token:account.token,account:true,authorization:'Bearer '+account.token} :
+    ((token)=>token?{token,account:false,authorization:'Guest '+token}:null)(guestToken());
+}
+
+export async function signIn(login,password,register){
+  const base=backendBase();
+  if(!base)throw new Error('offline');
+  const response=await fetch(new URL('api/account/'+(register?'register':'login'),base),{
+    method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({login,password}),
+    signal:AbortSignal.timeout(6000),
+  });
+  if(!response.ok)throw new Error(String(response.status));
+  const {token}=await response.json();
+  localStorage.setItem(sessionKey,JSON.stringify({login:login.toLowerCase(),token}));
+}
+export async function signOut(){
+  const base=backendBase(),account=accountSession();
+  localStorage.removeItem(sessionKey);
+  if(!base||!account)return;
+  await fetch(new URL('api/account/logout',base),{method:'POST',headers:{Authorization:'Bearer '+account.token},
+    signal:AbortSignal.timeout(3000)}).catch(()=>{});
 }

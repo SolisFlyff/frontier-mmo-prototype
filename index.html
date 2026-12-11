@@ -6,11 +6,11 @@
   <link rel="manifest" href="./manifest.json">
   <link rel="icon" href="data:,">
   <title>Frontier — 황혼 평원</title>
-  <link rel="stylesheet" href="./village.css?v=duckhttps1">
+  <link rel="stylesheet" href="./village.css?v=accounts1">
   <script type="importmap">{"imports":{"three":"./vendor/three.module.js"}}</script>
   <script type="module">
     const guest = document.getElementById('guest');
-    import('./character-creation.js?v=duckhttps1').then(() => { guest.disabled = false; }).catch(error => {
+    import('./character-creation.js?v=accounts1').then(() => { guest.disabled = false; }).catch(error => {
       console.error(error);
       document.getElementById('title-status').textContent = '게임 모듈을 불러오지 못했습니다. 다시 시도해 주세요.';
       guest.disabled = false;
@@ -28,7 +28,19 @@
         <p class="title-description">새로운 방랑자의 여정이 시작됩니다.</p>
         <button id="resume" class="primary" type="button" hidden>이어서 플레이하기</button>
         <button id="guest" class="primary" type="button" disabled>게스트 계정으로 시작</button>
-        <p class="hint">회원가입 없이 시작합니다.</p>
+        <select id="saved-characters" aria-label="저장 캐릭터 선택" hidden></select>
+        <details id="account-panel" hidden>
+          <summary>계정 로그인 · 만들기</summary>
+          <p id="account-name"></p>
+          <form id="account-form">
+            <label>계정 ID <input name="login" autocomplete="username" required minlength="3" maxlength="32" pattern="[A-Za-z0-9_]{3,32}"></label>
+            <label>비밀번호 <input name="password" type="password" autocomplete="current-password" required minlength="10" maxlength="128"></label>
+            <button type="submit" value="login">로그인</button>
+            <button type="submit" value="register">계정 만들기</button>
+          </form>
+          <button id="account-logout" type="button" hidden>로그아웃</button>
+          <p id="account-status" class="hint" role="status"></p>
+        </details>
         <p id="title-status" class="hint" role="status"></p>
         <noscript>게임을 시작하려면 JavaScript를 켜 주세요.</noscript>
       </div>
