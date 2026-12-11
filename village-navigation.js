@@ -81,7 +81,7 @@ function route(world, start, goal, avoidProps=true) {
   const meters = Math.hypot(goal.x-start.x,goal.z-start.z);
   // At conversation distance actors may stand inside their prop's coarse
   // bounding box. Sample the actual terrain for the short approach.
-  if (meters <= 6) {
+  if (meters > 0 && meters <= 6 && !avoidProps) {
     const count = Math.ceil(meters / .75);
     const points = [];
     for (let i=0;i<=count;i++) {
@@ -151,30 +151,56 @@ export class QuestTrail {
   start(target) {
     this.target=target;
     this.due=0;
+    this.points=[];
+    this.cursor=1;
   }
 
   stop() {
     this.target=null;
+    this.points=[];
     this.group.visible=false;
     this.distance.textContent='';
   }
 
-  update(world, player, now, arrive) {
+  direction(player, out) {
+    while(this.cursor<this.points.length){
+      const point=this.points[this.cursor];
+      out.set(point.x-player.x,point.z-player.z);
+      if(out.lengthSq()>.25**2) return out.normalize();
+      this.cursor++;
+    }
+    return out.set(0,0);
+  }
+
+  update(world, player, now, arrive, radius=2.35, driving=false) {
     if (!this.target) return;
     const target=this.target.root?.position ?? this.target;
     const meters=Math.hypot(target.x-player.x,target.z-player.z);
     this.distance.textContent=Math.ceil(meters)+' m'+(this.due && !this.group.visible ? ' · 경로를 찾는 중' : '');
-    if(meters<=2.35){this.stop();arrive();return;}
-    if(now<this.due || (this.group.visible && this.anchor.distanceTo(player)<.9 &&
+    if(meters<=radius){this.stop();arrive();return;}
+    if(driving && this.cursor<this.points.length){
+      if(now>=this.due){
+        this.due=now+250;
+        this.draw(world,[player,...this.points.slice(this.cursor)]);
+      }
+      return;
+    }
+    if(now<this.due || (!driving && this.group.visible && this.anchor.distanceTo(player)<.9 &&
       this.destination.distanceToSquared(new THREE.Vector3(target.x,0,target.z))<1)) return;
     this.due=now+450;
     this.anchor.copy(player);
     this.destination=new THREE.Vector3(target.x,0,target.z);
     const preferred=route(world,player,target);
-    const points=preferred.length ? preferred : route(world,player,target,false);
+    const points=preferred.length || driving ? preferred : route(world,player,target,false);
+    this.points=points;
+    this.cursor=1;
     this.group.visible=points.length>1;
     if(!this.group.visible){this.distance.textContent+=' · 경로를 찾는 중';return;}
     this.distance.textContent=Math.ceil(meters)+' m';
+    this.draw(world,points);
+  }
+
+  draw(world,points) {
     const samples=arrowSamples(points);
     this.glow.count=this.arrows.count=Math.min(samples.length,256);
     for(let i=0;i<this.arrows.count;i++){

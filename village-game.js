@@ -1,19 +1,19 @@
-import { toggleHudDialog } from './hud-dialogs.js?v=clearhud1';
-import { advancement, attributes } from './frontier-progression.js?v=clearhud1';
-import { progressionPanels } from './progression-panels.js?v=clearhud1';
-import { vanity } from './frontier-vanity.js?v=clearhud1';
-import { floatingText, setupChat } from './battleHud.js?v=clearhud1';
-import { makePipeline } from './village-render.js?v=clearhud1';
-import { combatEffects } from './combatEffects.js?v=clearhud1';
-import { sound } from './soundManager.js?v=clearhud1';
-import { description, power, skillState } from './frontier-skills.js?v=clearhud1';
+import { toggleHudDialog } from './hud-dialogs.js?v=questaudio1';
+import { advancement, attributes } from './frontier-progression.js?v=questaudio1';
+import { progressionPanels } from './progression-panels.js?v=questaudio1';
+import { vanity } from './frontier-vanity.js?v=questaudio1';
+import { floatingText, setupChat } from './battleHud.js?v=questaudio1';
+import { makePipeline } from './village-render.js?v=questaudio1';
+import { combatEffects } from './combatEffects.js?v=questaudio1';
+import { sound } from './soundManager.js?v=questaudio1';
+import { description, power, skillState } from './frontier-skills.js?v=questaudio1';
 import * as THREE from 'three';
-import { QuestTrail, updateNameplates } from './village-navigation.js?v=clearhud1';
-import { World, START } from './village-world.js?v=clearhud1';
-import { attachEquipment, loadEquipment, showInventory } from './village-equipment.js?v=clearhud1';
+import { QuestTrail, updateNameplates } from './village-navigation.js?v=questaudio1';
+import { World, START } from './village-world.js?v=questaudio1';
+import { attachEquipment, loadEquipment, showInventory } from './village-equipment.js?v=questaudio1';
 
-import { BASTION, chapters, GUIDE_NAME, questState, rewardItem, SANCTUARY, TITLE } from './frontier-quests.js?v=clearhud1';
-import { levelFor, writePlayer } from './saveManager.js?v=clearhud1';
+import { BASTION, chapters, GUIDE_NAME, questState, rewardItem, SANCTUARY, TITLE } from './frontier-quests.js?v=questaudio1';
+import { levelFor, writePlayer } from './saveManager.js?v=questaudio1';
 
 const $ = selector => document.querySelector(selector);
 let scene, targetMarker;
@@ -109,6 +109,16 @@ const screen = new THREE.Vector2();
 let player, renderer, sun, target, stickPointer, drag, layoutTimer;
 let yaw = -1.28, pitch = 0.38, hp, mp, last = 0, notifyUntil = 0;
 let quest=questState(null), talkAction=null, routeToGuide=false;
+let autoMove=false, questHunt=null, routeWatch=null;
+const routeAim=new THREE.Vector2();
+const manualMovement=()=>stick.lengthSq()>=.004||movementKeys.some(key=>keys.has(key));
+
+function stopAutoMove(){
+  autoMove=false;
+  routeWatch=null;
+  routeAim.set(0,0);
+  $('#auto-move-status').hidden=true;
+}
 let cameraReady = false;
 let cameraReach = 0;
 let playerGround;
@@ -224,15 +234,20 @@ function cast(skill,index,now,quiet=false) {
   const center=skill.radius&&profile.job.id<2?origin:goal;
   const type=skill.stagger?'ultimate':skill.radius?'area':'hit';
   effects.burst(center,skill.radius,type);
-  sound.play(skill.radius?type:profile.job.id<2?'blade':profile.job.id===2?'arrow':'magic');
+  const texture=profile.job.id<2?'blade':profile.job.id===2?'arrow':'magic';
+  sound.play(texture);
+  if(skill.radius)sound.play(type);
   const trainingBonus=items?.some(item=>item.id===910009&&item.count>0) ? 4 : 0;
   const gearBonus=items?.some(item=>item.id===910003&&item.equipped) ? 6 :
     items?.some(item=>item.id===910008&&item.equipped) ? 3 : 0;
+  let impact=0;
   for(const enemy of victims){
     if(skill.stagger) enemy.staggerUntil=now+skill.stagger*1000;
     const critical=Math.random()<battleStats.critical+(buff&&!buff.heal?.18:0);
+    impact=Math.max(impact,critical?2:1);
     damage(enemy,Math.round((skill.damage+trainingBonus+gearBonus+(profile.job.id<3?battleStats.physical:battleStats.magic))*(buff&&!buff.heal?1.22:1)*(critical?battleStats.critDamage:1)*battleStats.guildAttack),critical);
   }
+  sound.play(impact===2?'critical':'impact',texture);
   if(selected && !selected.defeated) select(selected);
   return true;
 }
@@ -291,25 +306,26 @@ function basicAttack(now,quiet=false) {
   return cast({damage:Math.max(6,Math.round(skills[0].damage*.76)),range:skills[0].range,cost:0},-1,now,quiet);
 }
 
-function nearestMonster(radius,practice=false) {
+function nearestMonster(radius,practice=false,species=null) {
   let nearest, best=radius;
   for(const enemy of world.actors) {
-    if(!reachable(enemy,radius) || (!practice && enemy.practice)) continue;
+    if(!reachable(enemy,radius) || (!practice && enemy.practice) || (species && enemy.species!==species)) continue;
     const d=distance(player.root.position,enemy.root.position);
     if(d<=best){best=d;nearest=enemy;}
   }
   return nearest;
 }
 
-function setAuto(enabled) {
+function setAuto(enabled,species=null) {
   auto=enabled;
+  questHunt=enabled?species:null;
   autoButton.setAttribute('aria-pressed',String(enabled));
 }
 
 function autoHunt(now) {
   combatAim.set(0,0);
   if (!auto || stickPointer!==null || movementKeys.some(key=>keys.has(key)) || now<dodgeUntil || panelOpen() || document.activeElement===$('#chat-entry')) return;
-  const enemy=nearestMonster(30);
+  const enemy=nearestMonster(questHunt?42:30,false,questHunt);
   if(!enemy) return;
   if(target!==enemy) select(enemy);
   const origin=player.root.position,goal=enemy.root.position;
@@ -435,7 +451,7 @@ function bindInputs() {
   slots.forEach((button, i) => button.addEventListener('click', () => useSkill(i)));
   attackButton.addEventListener('click',()=>basicAttack(performance.now()));
   dodgeButton.addEventListener('click',()=>dodge(performance.now()));
-  autoButton.addEventListener('click',()=>setAuto(!auto));
+  autoButton.addEventListener('click',()=>{stopAutoMove();setAuto(!auto);});
   $('#inventory-open').addEventListener('click', () => {
     keys.clear();
     resetStick();
@@ -452,7 +468,7 @@ function bindInputs() {
   }
   $('#quest-confirm').addEventListener('click',()=>{const action=talkAction;talkAction=null;action?.();});
   document.addEventListener('frontier-potion',()=>{hp=Math.min(profile.maxHp,hp+45);saveProgress();say('새벽이슬 회복약 사용');});
-  $('.quest').addEventListener('click', event=>{ if (!event.target.closest('#talk')) startGuide(); });
+  $('.quest').addEventListener('click', event=>{ if (!event.target.closest('#talk')) startGuide(true); });
   $('#landscape-fullscreen').addEventListener('click', enableLandscape);
   addEventListener('resize', () => {
     if (mobilePortrait()) { keys.clear(); resetStick(); drag=null; }
@@ -489,6 +505,7 @@ function walk(dt,now) {
   // Camera right is the cross product of forward and world up. Pointer Y increases down the screen.
   input.set(input.x * c - input.y * s, -input.x * s - input.y * c).multiplyScalar(sprint ? 6.6 : 3.4);
   if (now<dodgeUntil) input.copy(dodgeDirection).multiplyScalar(11);
+  else if(routeAim.lengthSq()) input.copy(routeAim).multiplyScalar(6.6);
   else if(combatAim.lengthSq()) input.copy(combatAim).multiplyScalar(6.6);
   if (buff&&!buff.heal&&now>=dodgeUntil) input.multiplyScalar(1.18);
   if (riding&&now>=dodgeUntil) input.multiplyScalar(1.58);
@@ -604,14 +621,22 @@ function guideNpc() {
   return world.records.find(actor=>actor.guide);
 }
 
-function startGuide() {
+function startGuide(move=false) {
   const chapter=chapters[quest.chapter];
   if(!chapter) return;
   routeToGuide=quest.phase!=='active';
   const goal=routeToGuide ? guideNpc() : chapter.type==='visit' ? SANCTUARY :
     world.records.filter(actor=>actor.species===chapter.target&&!actor.defeated)
       .sort((a,b)=>distance(a,player.root.position)-distance(b,player.root.position))[0];
-  if(goal) trail.start(goal);
+  if(goal){
+    trail.start(goal);
+    if(move){
+      setAuto(false);
+      autoMove=true;
+      routeWatch=null;
+      $('#auto-move-status').hidden=false;
+    }
+  }
   else say('주변이 잠잠합니다. 잠시 후 다시 살펴보세요.');
 }
 
@@ -633,6 +658,7 @@ function finishConversation() {
   keys.clear();
   resetStick();
   trail.stop();
+  stopAutoMove();
   routeToGuide=false;
   const claim=quest.phase==='ready' || (quest.phase==='available' && chapter.type==='talk');
   const accept=quest.phase==='available'&&!claim;
@@ -679,7 +705,7 @@ function recordObjective(record) {
   const chapter=chapters[quest.chapter];
   if(quest.phase!=='active'||!chapter||chapter.type!=='kill'||record.species!==chapter.target) return false;
   quest.progress=Math.min(chapter.count,quest.progress+1);
-  if(quest.progress===chapter.count){quest.phase='ready';startGuide();}
+  if(quest.progress===chapter.count){quest.phase='ready';if(questHunt)setAuto(false);startGuide();}
   else if(trail.target?.defeated) startGuide();
   refreshQuest();
   return chapter.target==='boar';
@@ -691,7 +717,10 @@ function checkExploration(p) {
   quest.phase='ready';
   refreshQuest();
   saveProgress();
-  startGuide();
+  const automatic=autoMove;
+  stopAutoMove();
+  if(automatic) finishConversation();
+  else startGuide();
   say(SANCTUARY.name+' 발견');
 }
 
@@ -711,6 +740,7 @@ function damage(record, amount, critical=false) {
   if (!record.hp) {
     record.defeated = true;
     record.motion.play('die', true);
+    sound.play('defeat');
     record.removeAt = performance.now() + Math.min(2200, 1000 * record.motion.duration('die'));
     mp = Math.min(profile.maxMp, mp + 5);
     if (!record.practice) {
@@ -817,12 +847,31 @@ function updateCamera(dt) {
   camera.lookAt(cameraTarget);
 }
 
+function driveQuest(position,now){
+  if(!autoMove)return;
+  trail.direction(position,routeAim);
+  if(!routeWatch || distance(position,routeWatch.position)>.65){
+    routeWatch={position:position.clone(),since:now,retried:routeWatch?.retried??false};
+  }else if(now-routeWatch.since>1800){
+    if(routeWatch.retried){
+      stopAutoMove();
+      say('자동 이동 경로가 막혔습니다. 위치를 옮긴 뒤 다시 시도하세요.');
+    }else{
+      trail.start(trail.target);
+      routeWatch={position:position.clone(),since:now,retried:true};
+    }
+  }
+}
+
 function frame(now) {
   const elapsed=last?Math.min(.05,(now-last)/1000):0;
   const dt=now<stopUntil?0:elapsed;
   last = now;
   if (respawnAt && now >= respawnAt) {
     respawnAt = 0;
+    stopAutoMove();
+    trail.stop();
+    if(questHunt)setAuto(false);
     buff=null;
     hp = profile.maxHp;
     if(riding)toggleMount();
@@ -833,8 +882,14 @@ function frame(now) {
     say('기지에서 다시 일어났습니다');
   }
   if (dt>0 && !respawnAt && !mobilePortrait()) {
-    autoHunt(now);
-    if (!panelOpen()) walk(dt,now);
+    if(autoMove && manualMovement()) stopAutoMove();
+    if(!panelOpen() && document.activeElement!==$('#chat-entry')){
+      const position=player.root.position;
+      driveQuest(position,now);
+      if(autoMove) combatAim.set(0,0);
+      else autoHunt(now);
+      walk(dt,now);
+    }
   }
   settlePlayer(dt);
   if (now >= layoutTimer) {
@@ -886,7 +941,16 @@ function frame(now) {
   sound.setRegion(boss?'lord':distance(p,START)<45?'bastion':'plains');
   updateCamera(dt);
   checkExploration(p);
-  trail.update(world,p,now,()=>{if(routeToGuide) finishConversation();});
+  if(!panelOpen()&&!mobilePortrait()&&!respawnAt){
+    const chapter=chapters[quest.chapter];
+    const radius=routeToGuide?4:chapter?.type==='kill'?5:SANCTUARY.radius;
+    trail.update(world,p,now,()=>{
+      const automatic=autoMove;
+      stopAutoMove();
+      if(routeToGuide&&automatic) finishConversation();
+      else if(automatic&&chapter?.type==='kill') setAuto(true,chapter.target);
+    },radius,autoMove);
+  }
   const amplitude=Math.max(0,(shakeUntil-now)/190)*.049;
   shakes.copy(impactAxis).multiplyScalar(Math.sin(now*.12)*amplitude);
   shakes.y=Math.cos(now*.153)*amplitude*.56;
@@ -974,6 +1038,7 @@ export async function enterVillage(selected, model, progress, saved=null) {
     chat=setupChat({author:profile.name,onSay:text=>floating.show(text,()=>player.root.position,'speech',4200)});
     document.addEventListener('frontier-loot',event=>{
       const loot=Array.isArray(event.detail)?event.detail:[event.detail];
+      if(loot.some(item=>item?.name))sound.play('loot');
       for(const item of loot)if(item?.name)chat.system(item.name+' ×'+item.count+' 획득');
     });
     $('#heroName').textContent = profile.name;

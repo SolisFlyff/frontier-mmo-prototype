@@ -6,11 +6,11 @@
   <link rel="manifest" href="./manifest.json">
   <link rel="icon" href="data:,">
   <title>Frontier — 황혼 평원</title>
-  <link rel="stylesheet" href="./village.css?v=clearhud1">
+  <link rel="stylesheet" href="./village.css?v=questaudio1">
   <script type="importmap">{"imports":{"three":"./vendor/three.module.js"}}</script>
   <script type="module">
     const guest = document.getElementById('guest');
-    import('./character-creation.js?v=clearhud1').then(() => { guest.disabled = false; }).catch(error => {
+    import('./character-creation.js?v=questaudio1').then(() => { guest.disabled = false; }).catch(error => {
       console.error(error);
       document.getElementById('title-status').textContent = '게임 모듈을 불러오지 못했습니다. 다시 시도해 주세요.';
       guest.disabled = false;
@@ -101,6 +101,7 @@
         <button id="shop-open" type="button" aria-label="외형 상점" title="외형 상점"><span aria-hidden="true">◇</span></button>
         <button id="audio-open" type="button" aria-label="설정" title="사운드 설정"><span aria-hidden="true">⚙</span></button>
       </nav>
+      <p id="auto-move-status" role="status" hidden>자동 이동 중… · 조이스틱 또는 WASD로 해제</p>
       <aside class="quest hud-quest" aria-label="메인 퀘스트">
         <button id="quest-guide" type="button"><span id="quest-title">황혼의 부름</span><span id="quest-distance"></span></button>
         <p id="questText" aria-live="polite"></p><button id="talk" type="button" title="대화 (E)" aria-label="대화">E</button>

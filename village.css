@@ -243,3 +243,5 @@
  #chat-panel{bottom:calc(91px + env(safe-area-inset-bottom))}
  #chat-log{height:45px}
 }
+
+#auto-move-status{position:absolute;z-index:8;left:50%;top:54px;transform:translateX(-50%);margin:0;padding:.35rem .75rem;border:1px solid #bc9a59;border-radius:20px;background:#101725d9;color:#ffe4a0;font-size:.72rem;white-space:nowrap;pointer-events:none}

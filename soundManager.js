@@ -1,12 +1,30 @@
+// Each motif occupies two bars. The 24-bar arrangements are played in order.
 const scores={
-  bastion:{step:.44,notes:[60,67,72,76,74,72,67,64,62,69,74,77,76,74,69,65],bass:[48,45,50,43],wave:'sine'},
-  plains:{step:.34,notes:[57,64,69,64,60,67,72,67,55,62,67,62,59,65,71,65],bass:[45,48,43,47],wave:'triangle'},
-  lord:{step:.24,notes:[50,57,58,57,53,60,62,60,49,56,57,56,52,59,61,59],bass:[38,41,37,40],wave:'triangle'},
+  bastion:{bpm:104,wave:'sine',chords:[[60,64,67],[57,60,64],[53,57,60],[55,59,62],[62,65,69],[64,67,71]],
+    motifs:[[76,79,81,79,74,72,74,76],[72,76,79,77,76,74,71,74],[81,84,86,84,79,76,77,81],[77,76,74,72,71,74,76,72]],
+    form:[0,1,2,3,0,1,2,3,4,5,2,3,1,4,2,3,0,5,2,3,4,3,2,0]},
+  plains:{bpm:112,wave:'triangle',chords:[[57,60,64],[53,57,60],[60,64,67],[55,59,62],[62,65,69],[52,56,59]],
+    motifs:[[69,72,76,74,72,69,67,69],[72,76,79,76,74,72,71,74],[76,79,81,84,83,79,76,74],[74,77,81,79,76,71,68,69]],
+    form:[0,1,2,3,0,1,2,3,4,1,0,5,4,1,2,5,0,1,2,3,4,1,5,0]},
+  lord:{bpm:120,wave:'triangle',chords:[[50,53,57],[46,50,53],[49,53,56],[45,48,52],[51,54,58],[45,49,52]],
+    motifs:[[62,65,69,68,65,62,61,62],[58,62,65,69,68,65,64,61],[74,73,69,68,70,65,61,65],[70,73,77,76,73,69,64,62]],
+    form:[0,1,2,3,0,1,4,5,0,4,1,5,2,4,1,5,0,1,2,3,4,2,5,0]},
 };
+
+const hz=note=>440*2**((note-69)/12);
+const leadSteps=[0,1,3,6];
 const effects={
-  blade:[420,115,.17,'sawtooth'],arrow:[1300,210,.17,'triangle'],magic:[320,890,.26,'sine'],
-  area:[155,43,.43,'triangle'],buff:[420,920,.38,'sine'],ultimate:[115,28,.7,'triangle'],
-  click:[460,330,.07,'sine'],quest:[392,784,.32,'triangle'],level:[523,1047,.5,'sine'],
+  blade:[[620,90,.16,'triangle',.17]],
+  arrow:[[1800,280,.16,'sine',.18]],
+  magic:[[310,960,.20,'sine',.15],[600,1740,.14,'triangle',.07]],
+  area:[[125,37,.37,'triangle',.25],[76,28,.29,'sine',.25]],
+  ultimate:[[97,27,.55,'triangle',.28],[200,46,.39,'sine',.21]],
+  buff:[[420,920,.38,'sine',.18]],
+  defeat:[[170,43,.32,'triangle',.16],[280,76,.24,'sine',.11]],
+  loot:[[932,932,.18,'sine',.15],[1397,1397,.24,'triangle',.12,.065],[1865,1865,.18,'sine',.10,.115]],
+  click:[[460,330,.07,'sine',.13]],
+  quest:[[392,784,.32,'triangle',.16],[588,878,.25,'sine',.12,.14]],
+  level:[[523,1047,.5,'sine',.17],[784,1174,.38,'sine',.12,.14]],
 };
 const key='frontier.audio.v1';
 const defaults={music:.37,sfx:.53,musicMuted:false,sfxMuted:false};
@@ -34,12 +52,15 @@ export class SoundManager{
       this.music.connect(limiter);
       this.sfx.connect(limiter);
       limiter.connect(this.context.destination);
+      this.noiseBuffer=this.context.createBuffer(1,this.context.sampleRate,this.context.sampleRate);
+      const samples=this.noiseBuffer.getChannelData(0);
+      for(let i=0;i<samples.length;i++) samples[i]=Math.random()*2-1;
       this.voices={};
       for(const zone of Object.keys(scores)){
         const gain=this.context.createGain();
         gain.gain.value=0;
         gain.connect(this.music);
-        this.voices[zone]={gain,next:this.context.currentTime+.05,index:0};
+        this.voices[zone]={gain,next:this.context.currentTime+.05,index:0,from:0,to:0,fadeAt:0};
       }
       this.mix();
       this.setRegion(this.region,true);
@@ -58,44 +79,96 @@ export class SoundManager{
     this.region=region;
     if(!this.context)return;
     for(const [name,voice] of Object.entries(this.voices)){
-      voice.gain.gain.setTargetAtTime(name===region?1:0,this.context.currentTime,.48);
+      const now=this.context.currentTime;
+      const amount=Math.max(0,Math.min(1,(now-voice.fadeAt)/1.5));
+      voice.from=voice.from+(voice.to-voice.from)*amount;
+      voice.to=name===region?1:0;
+      voice.fadeAt=now;
+      const gain=voice.gain.gain;
+      gain.cancelScheduledValues(now);
+      gain.setValueAtTime(force?voice.to:voice.from,now);
+      if(force) voice.from=voice.to;
+      else gain.linearRampToValueAtTime(voice.to,now+1.5);
     }
   }
-  tone(output,time,start,finish,life,wave,volume){
+  tone(output,time,start,finish,life,wave,volume,attack=.025){
     const osc=this.context.createOscillator(),envelope=this.context.createGain();
     osc.type=wave;
     osc.frequency.setValueAtTime(start,time);
     osc.frequency.exponentialRampToValueAtTime(Math.max(20,finish),time+life);
     envelope.gain.setValueAtTime(.0001,time);
-    envelope.gain.exponentialRampToValueAtTime(volume,time+Math.min(.035,life*.25));
+    envelope.gain.exponentialRampToValueAtTime(volume,time+Math.min(attack,life*.4));
     envelope.gain.exponentialRampToValueAtTime(.0001,time+life);
     osc.connect(envelope);envelope.connect(output);osc.start(time);osc.stop(time+life+.01);
     osc.onended=()=>{osc.disconnect();envelope.disconnect();};
   }
+  noise(output,time,life,frequency,volume){
+    const source=this.context.createBufferSource(),filter=this.context.createBiquadFilter();
+    const envelope=this.context.createGain();
+    source.buffer=this.noiseBuffer;
+    filter.type='bandpass';
+    filter.frequency.value=frequency;
+    filter.Q.value=.75;
+    envelope.gain.setValueAtTime(volume,time);
+    envelope.gain.exponentialRampToValueAtTime(.0001,time+life);
+    source.connect(filter);filter.connect(envelope);envelope.connect(output);
+    source.start(time,Math.random()*(1-life),life);
+    source.onended=()=>{source.disconnect();filter.disconnect();envelope.disconnect();};
+  }
+
   schedule(){
     if(this.context.state!=='running')return;
     const now=this.context.currentTime;
     for(const [zone,voice] of Object.entries(this.voices)){
-      const score=scores[zone];
-      if(voice.next<now)voice.next=now+.025;
-      while(voice.next<now+.2){
-        const i=voice.index++,t=voice.next;
-        voice.next+=score.step;
-        const hz=note=>440*2**((note-69)/12);
-        const melody=hz(score.notes[i%score.notes.length]);
-        const bass=hz(score.bass[Math.floor(i/4)%score.bass.length]);
-        this.tone(voice.gain,t,melody,melody,score.step*1.4,score.wave,.1);
-        if(i%2===0)this.tone(voice.gain,t,bass,bass,score.step*2.4,'sine',.124);
-        if(zone!=='bastion'&&i%4===0)this.tone(voice.gain,t,82,34,.22,'sine',.18);
+      const score=scores[zone],step=30/score.bpm;
+      if(voice.next<now){
+        const skipped=Math.ceil((now-voice.next)/step);
+        voice.next+=skipped*step;
+        voice.index+=skipped;
+      }
+      while(voice.next<now+.23){
+        const index=voice.index++,t=voice.next;
+        voice.next+=step;
+        if(!voice.to&&(!voice.from||t>voice.fadeAt+1.5))continue;
+        const bar=Math.floor(index/8)%score.form.length,beat=index%8;
+        const chord=score.chords[score.form[bar]],out=voice.gain;
+        const village=zone==='bastion',boss=zone==='lord';
+        const phrase=score.motifs[Math.floor(bar/2)%score.motifs.length];
+        const melody=leadSteps.indexOf(beat);
+        const note=(m,life,wave,volume,attack)=>this.tone(out,t,hz(m),hz(m),life,wave,volume,attack);
+        if(melody>=0){
+          const pitch=phrase[melody+4*(bar%2)];
+          note(pitch,step*(beat===3?2.8:1.65),score.wave,.115,village?.07:.025);
+          if(village)note(pitch+12,step*.87,'sine',.030,.009);
+          else note(pitch-12,step*1.4,'sine',.045,.025);
+        }
+        note(chord[[0,1,2,1,0,2,1,2][beat]]+12,step*1.55,village?'triangle':'sine',beat%2?.035:.056,.009);
+        if(beat===0)for(const pitch of chord)note(pitch,step*7.5,'triangle',.038,.42);
+        if(beat===0||beat===4||(!village&&beat===7))note(chord[0]-(beat===4?5:12),step*(village?3.8:2.2),'sine',village?.13:.17);
+        if(!village&&(beat===0||beat===4||(boss&&beat===6)))this.tone(out,t,110,37,.24,'sine',.23,.012);
+        if(!village&&(beat===2||beat===6))this.noise(out,t,.18,1480,.20);
+        if(beat%2||!village)this.noise(out,t,.055,village?4800:6500,village?.038:.080);
       }
     }
   }
-  play(name){
-    const effect=effects[name];
-    if(!effect||this.context?.state!=='running'||this.settings.sfxMuted)return;
-    const [a,b,life,wave]=effect,t=this.context.currentTime+.006;
-    this.tone(this.sfx,t,a,b,life,wave,wave==='sawtooth'?.10:.22);
-    if(name==='quest'||name==='level') this.tone(this.sfx,t+.14,a*1.5,b*1.12,life*.75,'sine',.18);
+
+  play(name,texture){
+    if(this.context?.state!=='running'||this.settings.sfxMuted)return;
+    const t=this.context.currentTime+.006;
+    if(name==='impact'||name==='critical'){
+      const critical=name==='critical';
+      this.tone(this.sfx,t,critical?186:146,42,.19,'sine',critical?.43:.31,.008);
+      this.noise(this.sfx,t,.10,texture==='arrow'?3800:1050,critical?.28:.21);
+      const ring=texture==='magic'?810:texture==='arrow'?1450:2150;
+      this.tone(this.sfx,t+.012,ring,ring*(texture==='blade'?.75:1.50),critical?.28:.16,'triangle',critical?.17:.105,.008);
+      if(critical)this.tone(this.sfx,t+.035,1240,2640,.24,'sine',.14,.009);
+      return;
+    }
+    for(const [a,b,life,wave,volume,delay=0] of effects[name]??[]){
+      this.tone(this.sfx,t+delay,a,b,life,wave,volume,.013);
+    }
+    if(name==='blade'||name==='arrow')this.noise(this.sfx,t,.14,name==='arrow'?4100:1600,.16);
+    if(name==='area'||name==='ultimate')this.noise(this.sfx,t,.32,420,.27);
   }
   bind(dialog){
     for(const kind of ['music','sfx']){
