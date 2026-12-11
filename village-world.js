@@ -1,4 +1,4 @@
-import { actorMaterial, terrainNormal } from './village-render.js?v=impact2';
+import { actorMaterial, terrainNormal } from './village-render.js?v=expansion1';
 import * as THREE from 'three';
 import { GLTFLoader } from './vendor/GLTFLoader.js';
 import { clone } from './vendor/SkeletonUtils.js';
@@ -89,18 +89,18 @@ export function rig(gltf, height = 1.85, tint = null) {
     mixer.update(0);
   }
   const motion = {
-    play(role, once = false) {
+    play(role, once = false, rate = 1) {
       const next = actions.get(role) || (role === 'skill' ? actions.get('attack') : null) ||
         (!once && role === 'run' ? actions.get('walk') : null) || (!once ? idle : null);
       if (lock > 0 && (!once || (next === action && role !== 'die'))) return;
       if (!next || (next === action && !once)) return;
-      next.reset().setEffectiveWeight(1).setEffectiveTimeScale(1)
+      next.reset().setEffectiveWeight(1).setEffectiveTimeScale(rate)
         .setLoop(once ? THREE.LoopOnce : THREE.LoopRepeat, once ? 1 : Infinity);
       next.clampWhenFinished = once;
       next.play();
       if (action && next !== action) action.crossFadeTo(next, .2, true);
       action = next;
-      if (once) lock = Math.max(.13, next.getClip().duration - .08);
+      if (once) lock = Math.max(.13, next.getClip().duration / rate - .08);
     },
     update(dt, speed = 0, lift = 0) {
       lock = Math.max(0, lock - dt);

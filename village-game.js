@@ -1,15 +1,18 @@
-import { floatingText, setupChat } from './battleHud.js?v=impact2';
-import { makePipeline } from './village-render.js?v=impact2';
-import { combatEffects } from './combatEffects.js?v=impact2';
-import { sound } from './soundManager.js?v=impact2';
-import { description, power, skillState } from './frontier-skills.js?v=impact2';
+import { advancement, attributes } from './frontier-progression.js?v=expansion1';
+import { progressionPanels } from './progression-panels.js?v=expansion1';
+import { vanity } from './frontier-vanity.js?v=expansion1';
+import { floatingText, setupChat } from './battleHud.js?v=expansion1';
+import { makePipeline } from './village-render.js?v=expansion1';
+import { combatEffects } from './combatEffects.js?v=expansion1';
+import { sound } from './soundManager.js?v=expansion1';
+import { description, power, skillState } from './frontier-skills.js?v=expansion1';
 import * as THREE from 'three';
-import { QuestTrail, updateNameplates } from './village-navigation.js?v=impact2';
-import { World, START } from './village-world.js?v=impact2';
-import { attachEquipment, loadEquipment, showInventory } from './village-equipment.js?v=impact2';
+import { QuestTrail, updateNameplates } from './village-navigation.js?v=expansion1';
+import { World, START } from './village-world.js?v=expansion1';
+import { attachEquipment, loadEquipment, showInventory } from './village-equipment.js?v=expansion1';
 
-import { BASTION, chapters, GUIDE_NAME, questState, rewardItem, SANCTUARY, TITLE } from './frontier-quests.js?v=impact2';
-import { levelFor, writePlayer } from './saveManager.js?v=impact2';
+import { BASTION, chapters, GUIDE_NAME, questState, rewardItem, SANCTUARY, TITLE } from './frontier-quests.js?v=expansion1';
+import { levelFor, writePlayer } from './saveManager.js?v=expansion1';
 
 const $ = selector => document.querySelector(selector);
 let scene, targetMarker;
@@ -17,11 +20,36 @@ const camera = new THREE.PerspectiveCamera(58, innerWidth / innerHeight, 0.12, 4
 let world, profile, skills, trail, effects, composer, floating, chat;
 let shakeUntil=0, stopUntil=0, immuneUntil=0, lastEvade=-1000, nextDashFx=0, bannerUntil=0;
 const shakes=new THREE.Vector3();
+const impactAxis=new THREE.Vector3(1,0,0);
 const DODGE_TIME=500;
-let training=skillState(null,1), buff=null;
+let training=skillState(null,1), buff=null, growth=advancement(null,1), battleStats;
+let riding=false, castMotion=null, nextDust=0;
+const castDirection=new THREE.Vector2();
+function applyGrowth(next,rebuild=false) {
+  growth=next;
+  battleStats=attributes(profile,growth,items);
+  const hpGain=Math.max(0,battleStats.maxHp-profile.maxHp),mpGain=Math.max(0,battleStats.maxMp-profile.maxMp);
+  profile.maxHp=battleStats.maxHp;
+  profile.maxMp=battleStats.maxMp;
+  hp=Math.min(profile.maxHp,hp+hpGain);
+  mp=Math.min(profile.maxMp,mp+mpGain);
+  if(rebuild&&player){
+    if(!growth.wearing.mount)riding=false;
+    player.wearing=growth.wearing;
+    vanity(player,growth.wearing,scene);
+    $('#mount-toggle').setAttribute('aria-pressed',String(riding));
+  }
+}
+function toggleMount(){
+  if(respawnAt)return;
+  if(!growth.wearing.mount){say('외형 상점에서 탈것을 장착하세요');return;}
+  riding=!riding;
+  $('#mount-toggle').setAttribute('aria-pressed',String(riding));
+  effects.burst(player.root.position,.9,'dash');
+}
 const unlocked=skill=>levelFor(xp)>=skill.level;
 const currentSkill=id=>power(skills[id],training.ranks[id]);
-const panelOpen=()=>['inventory','quest-dialog','skill-book','audio-settings'].some(id=>$('#'+id).open);
+const panelOpen=()=>['inventory','quest-dialog','skill-book','audio-settings','stats-dialog','guild-dialog','shop-dialog'].some(id=>$('#'+id).open);
 const slots = [...document.querySelectorAll('.skill')];
 const ends = [0, 0, 0, 0];
 const combatAim = new THREE.Vector2();
@@ -35,7 +63,7 @@ function saveProgress(replace=false) {
   if(!saveEnabled || !player || !profile) return;
   const {x,y,z}=player.root.position;
   const written=writePlayer({id:playerId,name:profile.name,race:profile.race.id,job:profile.job.id,
-    position:{x,y,z,yaw},hp,mp,xp,gold,quest,items,skills:training},replace);
+    position:{x,y,z,yaw},hp,mp,xp,gold,quest,items,skills:training,growth},replace);
   if(!written) $('#save-status').textContent='이 브라우저에 진행 상태를 저장할 수 없습니다.';
 }
 function progressHud() {
@@ -51,6 +79,7 @@ function progressHud() {
 function levelUp(){
   sound.play('level');
   training=skillState(training,levelFor(xp));
+  applyGrowth(advancement(growth,levelFor(xp)));
   updateSkillSlots();
   const banner=$('#level-banner');
   banner.textContent='레벨 '+levelFor(xp)+' 달성';
@@ -165,13 +194,21 @@ function cast(skill,index,now,quiet=false) {
   const victims=skill.damage?targetsFor(skill):[];
   if(skill.damage&&!victims.length){if(!quiet)say('사거리 안에 공격할 대상이 없습니다');return false;}
   if(mp<skill.cost){if(!quiet)say('마나가 부족합니다');return false;}
-  if(index<0)basicUntil=now+850;
+  if(index<0)basicUntil=now+850/battleStats.haste;
   else ends[index]=now+skill.cooldown*1000;
-  attackUntil=now+410;
+  attackUntil=now+410/battleStats.haste;
+  if(index>=0&&riding)toggleMount();
   if(skill.radius)immuneUntil=Math.max(immuneUntil,now+400);
   mp-=skill.cost;
   const origin=player.root.position;
-  player.motion.play(index<0?'attack':'skill',true);
+  const rates=[1.38,1.17,1.32,1.08];
+  player.motion.play(index<0?'attack':'skill',true,(rates[index]??1.2)*battleStats.haste);
+  if(index>=0){
+    const heading=player.root.rotation.y;
+    castDirection.set(Math.sin(heading),Math.cos(heading));
+    castMotion={start:now,until:now+([190,255,190,330][index]),push:[.65,.82,0,1.12][index],
+      lift:[.08,.23,.09,.48][index],trailAt:now};
+  }
   if(skill.duration){
     buff={name:skill.name,heal:skill.healOverTime,until:now+skill.duration*1000};
     effects.burst(origin,1.55,'buff');
@@ -181,6 +218,7 @@ function cast(skill,index,now,quiet=false) {
   const selected=target;
   const goal=reachable(selected,skill.range) ? selected.root.position : victims[0].root.position;
   face(player.root,goal.x-origin.x,goal.z-origin.z,.15);
+  if(index>=0&&castMotion&&distance(goal,origin)>.01)castDirection.set(goal.x-origin.x,goal.z-origin.z).normalize();
   const center=skill.radius&&profile.job.id<2?origin:goal;
   const type=skill.stagger?'ultimate':skill.radius?'area':'hit';
   effects.burst(center,skill.radius,type);
@@ -190,8 +228,8 @@ function cast(skill,index,now,quiet=false) {
     items?.some(item=>item.id===910008&&item.equipped) ? 3 : 0;
   for(const enemy of victims){
     if(skill.stagger) enemy.staggerUntil=now+skill.stagger*1000;
-    const critical=buff&&!buff.heal&&Math.random()<.18;
-    damage(enemy,Math.round((skill.damage+trainingBonus+gearBonus)*(buff&&!buff.heal?1.22:1)*(critical?1.5:1)),critical);
+    const critical=Math.random()<battleStats.critical+(buff&&!buff.heal?.18:0);
+    damage(enemy,Math.round((skill.damage+trainingBonus+gearBonus+(profile.job.id<3?battleStats.physical:battleStats.magic))*(buff&&!buff.heal?1.22:1)*(critical?battleStats.critDamage:1)*battleStats.guildAttack),critical);
   }
   if(selected && !selected.defeated) select(selected);
   return true;
@@ -376,6 +414,9 @@ function bindInputs() {
     const key = e.key.toLowerCase();
     if (panelOpen() || mobilePortrait() || e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
     if (key==='k' && !e.repeat) $('#skills-open').click();
+    if (key==='c' && !e.repeat) $('#stats-open').click();
+    if (key==='g' && !e.repeat) $('#guild-open').click();
+    if (key==='r' && !e.repeat) toggleMount();
     if (key === 'i' && !e.repeat) $('#inventory-open').click();
     if (key === 'e' && !e.repeat) talk();
     if (/^[1-4]$/.test(key) && !e.repeat) useSkill(Number(key) - 1);
@@ -449,6 +490,11 @@ function walk(dt,now) {
   if (now<dodgeUntil) input.copy(dodgeDirection).multiplyScalar(11);
   else if(combatAim.lengthSq()) input.copy(combatAim).multiplyScalar(6.6);
   if (buff&&!buff.heal&&now>=dodgeUntil) input.multiplyScalar(1.18);
+  if (riding&&now>=dodgeUntil) input.multiplyScalar(1.58);
+  if(castMotion&&now<castMotion.until&&now>=dodgeUntil){
+    const fraction=(now-castMotion.start)/(castMotion.until-castMotion.start);
+    input.addScaledVector(castDirection,castMotion.push*7*(1-fraction));
+  }
   velocity.lerp(input,1-Math.exp(-(now<dodgeUntil?35:16)*dt));
   if (velocity.lengthSq() < 0.08) {
     player.motion.play('idle');
@@ -465,7 +511,7 @@ function walk(dt,now) {
   }
 }
 
-function incoming(amount,now) {
+function incoming(amount,now,magic=false) {
   if(respawnAt)return;
   if(now<immuneUntil){
     if(now-lastEvade>220){
@@ -475,8 +521,11 @@ function incoming(amount,now) {
     }
     return;
   }
-  const armor=items?.some(item=>item.equipped&&item.id===910002)?2:0;
-  const applied=Math.max(1,amount-armor);
+  if(battleStats.evade>0&&Math.random()<battleStats.evade){
+    floating.show('회피',()=>player.root.position,'evade');
+    return;
+  }
+  const applied=Math.max(1,amount-(magic?battleStats.resist:battleStats.defense));
   hp=Math.max(0,hp-applied);
   floating.show('−'+applied,()=>player.root.position,'taken');
   shakeUntil=Math.max(shakeUntil,now+125);
@@ -498,7 +547,7 @@ function updateBoss(now) {
     if(!enemy.defeated){
       effects.burst(point,5.3,'ultimate');
       sound.play('ultimate');
-      if(distance(point,player.root.position)<=5.3&&Math.abs(point.y-player.root.position.y)<3)incoming(21,now);
+      if(distance(point,player.root.position)<=5.3&&Math.abs(point.y-player.root.position.y)<3)incoming(21,now,true);
     }
   }
   if(bossPattern || respawnAt)return;
@@ -610,7 +659,8 @@ function claimChapter() {
   if(!chapter || (quest.phase!=='ready' && !(quest.phase==='available'&&chapter.type==='talk'))) return;
   quest=questState({chapter:quest.chapter+1,phase:'available'});
   const before=levelFor(xp);
-  xp+=chapter.xp;
+  xp+=Math.round(chapter.xp*battleStats.guildXp);
+  if(growth.guild)growth.guild.xp+=16;
   sound.play('quest');
   if(levelFor(xp)>before)levelUp();
   gold+=chapter.gold;
@@ -649,8 +699,11 @@ function damage(record, amount, critical=false) {
   const now=performance.now(), point=record.root.position.clone();
   floating.show((critical?'치명타 ':'')+amount,point,critical?'critical':'normal');
   effects.burst(point,0,'slash');
-  stopUntil=Math.max(stopUntil,now+50);
+  stopUntil=Math.max(stopUntil,now+60);
   shakeUntil=Math.max(shakeUntil,now+(critical?190:135));
+  impactAxis.subVectors(point,player.root.position).setY(0);
+  if(impactAxis.lengthSq()<.0001)impactAxis.set(1,0,0);
+  else impactAxis.normalize();
   record.flashUntil=now+155;
   if(record.flash)record.flash.value=1;
   record.hp = Math.max(0, record.hp - amount);
@@ -661,17 +714,18 @@ function damage(record, amount, critical=false) {
     mp = Math.min(profile.maxMp, mp + 5);
     if (!record.practice) {
       record.respawnAt=performance.now()+18000;
-      const gain=5+(record.level||1)*3;
+      const gain=Math.round((5+(record.level||1)*3)*battleStats.guildXp);
+      if(growth.guild)growth.guild.xp+=8;
       const before=levelFor(xp);
       xp+=gain;
       if(levelFor(xp)>before)levelUp();
-      gold+=2+(record.level||1);
+      gold+=2+(record.level||1)+(growth.wearing.pet?2:0);
       progressHud();
-      const drops=[{...rewardItem(900001,profile.job.id),count:1}];
+      const drops=[{...rewardItem(900001,profile.job.id),count:growth.wearing.pet?2:1}];
       if(recordObjective(record)) drops.push({...rewardItem(910007,profile.job.id),count:1});
       document.dispatchEvent(new CustomEvent('frontier-loot',{detail:drops}));
       saveProgress();
-      const notice=record.name+' 처치 · 경험치 +'+gain+' · 전리품 +1';
+      const notice=record.name+' 처치 · 경험치 +'+gain+(growth.wearing.pet?' · 펫이 전리품 2개 회수':' · 전리품 +1');
       chat?.system(notice);
       say(notice);
     }
@@ -725,7 +779,7 @@ function updateCamera(dt) {
   const p = player.root.position;
   const shoulder = .58;
   const c = Math.cos(yaw), s = Math.sin(yaw);
-  cameraFocus.set(p.x + c * shoulder, p.y + 1.25, p.z - s * shoulder);
+  cameraFocus.set(p.x + c * shoulder, p.y + 1.25 + (riding?.76:0), p.z - s * shoulder);
   shoulderTarget.set(cameraFocus.x + s * 6.1, p.y + 2.05 + pitch * 4.2, cameraFocus.z + c * 6.1);
   cameraArm.subVectors(shoulderTarget, cameraFocus);
   const distance = cameraArm.length();
@@ -770,6 +824,7 @@ function frame(now) {
     respawnAt = 0;
     buff=null;
     hp = profile.maxHp;
+    if(riding)toggleMount();
     world.place(player.root, START.x, START.z);
     playerGround = player.root.position.y;
     velocity.set(0, 0);
@@ -800,11 +855,25 @@ function frame(now) {
     effects.burst(player.root.position,.72,'dash');
     nextDashFx=now+85;
   }
-  const lift=now<dodgeUntil ? .14*Math.sin(Math.PI*(dodgeUntil-now)/DODGE_TIME) : 0;
-  player.motion.update(dt,velocity.length(),lift);
+  let lift=now<dodgeUntil ? .14*Math.sin(Math.PI*(dodgeUntil-now)/DODGE_TIME) : 0;
+  if(castMotion&&now>=castMotion.until)castMotion=null;
+  if(castMotion){
+    const phase=(now-castMotion.start)/(castMotion.until-castMotion.start);
+    lift+=Math.sin(Math.PI*Math.max(0,Math.min(1,phase)))*castMotion.lift;
+    if(now>=castMotion.trailAt){
+      effects.burst(player.root.position,.6,'weapon');
+      castMotion.trailAt=now+65;
+    }
+  }
+  if(riding&&velocity.length()>3&&now>=nextDust){
+    effects.burst(player.root.position,.7,'dash');nextDust=now+135;
+  }
+  player.motion.update(dt,velocity.length(),lift+(riding?1.22:0));
+  player.vanity?.update(elapsed,now,velocity.length(),riding);
+  effects.trace(castMotion ? player.equipment?.find(x=>!x.name.includes("quiver")) : null);
   mp = Math.min(profile.maxMp, mp + dt * 1.35);
   if(buff&&now>=buff.until)buff=null;
-  if(buff?.heal)hp=Math.min(profile.maxHp,hp+3*dt);
+  if(!respawnAt)hp=Math.min(profile.maxHp,hp+((buff?.heal?3:0)+battleStats.regen)*dt);
   if (target && (!target.root || target.defeated)) select(null);
   if (target) {
     targetMarker.position.copy(target.root.position);
@@ -818,7 +887,8 @@ function frame(now) {
   checkExploration(p);
   trail.update(world,p,now,()=>{if(routeToGuide) finishConversation();});
   const amplitude=Math.max(0,(shakeUntil-now)/190)*.049;
-  shakes.set(Math.sin(now*.12)*amplitude,Math.cos(now*.153)*amplitude,0);
+  shakes.copy(impactAxis).multiplyScalar(Math.sin(now*.12)*amplitude);
+  shakes.y=Math.cos(now*.153)*amplitude*.56;
   camera.position.add(shakes);
   updateNameplates(world,camera,$('#nameplates'),quest.phase);
   floating.update(camera,now);
@@ -834,6 +904,12 @@ function frame(now) {
 
 export async function enterVillage(selected, model, progress, saved=null) {
   profile = selected;
+  profile.baseHp=profile.maxHp;
+  profile.baseMp=profile.maxMp;
+  growth=advancement(saved?.growth,levelFor(saved?.xp??0));
+  battleStats=attributes(profile,growth);
+  profile.maxHp=battleStats.maxHp;
+  profile.maxMp=battleStats.maxMp;
   skills = profile.job.skills;
   hp = saved?.hp>0 ? Math.min(saved.hp,profile.maxHp) : profile.maxHp;
   mp = saved?.mp==null ? profile.maxMp : Math.min(saved.mp,profile.maxMp);
@@ -876,7 +952,12 @@ export async function enterVillage(selected, model, progress, saved=null) {
     const [equipment] = await Promise.all([loadEquipment(profile.job.id), world.initialize(progress)]);
     player = world.actor(model, 1.85, profile.job.color);
     attachEquipment(player, equipment);
-    items=await showInventory(profile,player,model,()=>({hp,mp}),saved?.items,value=>{items=value;saveProgress();});
+    player.wearing=growth.wearing;
+    vanity(player,growth.wearing,scene);
+    items=await showInventory(profile,player,model,()=>({hp,mp}),saved?.items,value=>{items=value;applyGrowth(growth);saveProgress();});
+    applyGrowth(growth);
+    progressionPanels({profile,avatar:model,actor:player,read:()=>growth,level:()=>levelFor(xp),items:()=>items,
+      write:state=>{applyGrowth(state,true);saveProgress();},notify:say,toggleMount});
     player.root.rotation.y = yaw + Math.PI;
     const spawn=saved?.hp===0 ? null : saved?.position;
     if(spawn && world.ground(spawn.x,spawn.z)===undefined) {

@@ -1,0 +1,48 @@
+export const statKeys=['str','dex','vit','int'];
+export const statLabels={str:'힘 STR',dex:'민첩 DEX',vit:'체력 VIT',int:'지능 INT'};
+export const statInfo={
+  str:'물리 피해와 치명타 피해', dex:'시전 속도, 치명타 확률과 회피율',
+  vit:'최대 체력, 물리·마법 방어력과 자연 회복', int:'마법·기술 피해와 최대 마나',
+};
+const emblems=['✦','◆','☾','❖','✶'];
+export {emblems};
+export const catalogue=[
+  {id:'ember-mantle',slot:'costume',name:'노을직조 망토',icon:'◆',price:130,description:'노을빛을 머금은 짧은 어깨 망토.'},
+  {id:'tide-glow',slot:'weapon',name:'물빛결 무기 외형',icon:'✧',price:115,description:'현재 무기에 청록색 광택을 입힙니다.'},
+  {id:'dusk-runner',slot:'mount',name:'황혼의 군마',icon:'♞',price:250,description:'평원을 가르는 밤빛 털과 황동 안장.'},
+  {id:'spark-fox',slot:'pet',name:'불씨꼬리 여우',icon:'✶',price:180,description:'작은 불빛을 감고 떠다니는 동행 정령.'},
+  {id:'dawn-fan',slot:'wings',name:'여명 부채깃',icon:'❖',price:210,description:'달릴 때 펼쳐지는 새벽빛 에너지 날개.'},
+];
+const bounded=(value,max)=>Number.isSafeInteger(value)?Math.max(0,Math.min(max,value)):0;
+export function advancement(data,level){
+  let left=(level-1)*5;
+  const stats={};
+  for(const key of statKeys){stats[key]=bounded(data?.stats?.[key],left);left-=stats[key];}
+  const known=new Map(catalogue.map(item=>[item.id,item]));
+  const owned=[...new Set(Array.isArray(data?.owned)?data.owned.filter(id=>known.has(id)):[])];
+  const wearing={};
+  for(const id of owned){const slot=known.get(id).slot;if(data?.wearing?.[slot]===id)wearing[slot]=id;}
+  const raw=data?.guild;
+  const guild=typeof raw?.name==='string' && /^[\p{L}\p{N} _-]{2,16}$/u.test(raw.name) ? {
+    name:raw.name,emblem:emblems.includes(raw.emblem)?raw.emblem:emblems[0],
+    notice:typeof raw.notice==='string'?raw.notice.slice(0,160):'',xp:bounded(raw.xp,1000000),
+    members:Array.isArray(raw.members)?raw.members.slice(0,24).flatMap(member=>
+      typeof member?.name==='string'&&/^[\p{L}\p{N}_]{2,16}$/u.test(member.name) ?
+        [{name:member.name,rank:member.rank==='officer'?'officer':'member',
+          level:Math.max(1,bounded(member.level,100)),job:bounded(member.job,5)}]:[]):[],
+  }:null;
+  return {stats,left,owned,wearing,guild,diamonds:Number.isSafeInteger(data?.diamonds)?bounded(data.diamonds,1000000):1000};
+}
+export function attributes(profile,state,items=[]){
+  const {str,dex,vit,int}=state.stats;
+  const armor=(items??[]).some(x=>x.id===910002&&x.equipped)?2:0;
+  const guild=state.guild ? 1+Math.floor(Math.sqrt(state.guild.xp/120)) : 0;
+  return {
+    physical:str*.65, magic:int*.78, defense:vit*.19+armor, resist:vit*.15,
+    critical:Math.min(.48,.05+dex*.006),critDamage:1.5+str*.014,
+    evade:Math.min(.27,dex*.004), haste:1+Math.min(.65,dex*.009),
+    regen:vit*.065,speed:6.6,
+    maxHp:profile.baseHp+vit*6,maxMp:profile.baseMp+int*4,
+    guildLevel:guild,guildXp:guild?1.04:1,guildAttack:guild?1.025:1,
+  };
+}

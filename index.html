@@ -6,11 +6,11 @@
   <link rel="manifest" href="./manifest.json">
   <link rel="icon" href="data:,">
   <title>Frontier — 황혼 평원</title>
-  <link rel="stylesheet" href="./village.css?v=impact2">
+  <link rel="stylesheet" href="./village.css?v=expansion1">
   <script type="importmap">{"imports":{"three":"./vendor/three.module.js"}}</script>
   <script type="module">
     const guest = document.getElementById('guest');
-    import('./character-creation.js?v=impact2').then(() => { guest.disabled = false; }).catch(error => {
+    import('./character-creation.js?v=expansion1').then(() => { guest.disabled = false; }).catch(error => {
       console.error(error);
       document.getElementById('title-status').textContent = '게임 모듈을 불러오지 못했습니다. 다시 시도해 주세요.';
       guest.disabled = false;
@@ -101,8 +101,43 @@
       <div class="utility">
         <button id="skills-open" type="button">스킬 (K)</button>
         <button id="audio-open" type="button">사운드</button>
+        <button id="stats-open" type="button">상태창 (C)</button>
+        <button id="guild-open" type="button">길드 (G)</button>
+        <button id="shop-open" type="button">캐시샵</button>
+        <button id="mount-toggle" type="button" aria-label="탑승 또는 하차 R" aria-pressed="false">♞ R</button>
         <span id="buff-status" hidden role="status"></span>
       </div>
+      <dialog id="stats-dialog" class="progress-modal" aria-labelledby="stats-heading">
+        <form method="dialog" class="inventory-heading"><h2 id="stats-heading">개척자 상태창</h2><button>닫기</button></form>
+        <div class="progress-layout"><div id="stats-preview" class="progress-preview"></div>
+        <section><p id="stats-summary"></p><p id="stats-points"></p><div id="stats-list"></div>
+        <button id="stats-reset" type="button">스탯 초기화</button></section></div>
+      </dialog>
+      <dialog id="guild-dialog" class="progress-modal" aria-labelledby="guild-heading">
+        <form method="dialog" class="inventory-heading"><h2 id="guild-heading">개척자 길드</h2><button>닫기</button></form>
+        <form id="guild-create" class="guild-form">
+          <label>길드명 <input id="guild-name" minlength="2" maxlength="16" required></label>
+          <label>길드 문장 <select id="guild-emblem"></select></label>
+          <button type="submit">길드 창설</button>
+        </form>
+        <div id="guild-owned" hidden><h3 id="guild-nameplate"></h3><p id="guild-bonus"></p>
+          <h4>길드원 명부</h4><ul id="guild-roster"></ul>
+          <form id="guild-add-member" class="guild-form">
+            <label>이름 <input id="guild-member-name" minlength="2" maxlength="16" required></label>
+            <label>등급 <select id="guild-member-rank"><option value="member">길드원</option><option value="officer">부길드장</option></select></label>
+            <label>레벨 <input id="guild-member-level" type="number" min="1" max="100" value="1" required></label>
+            <label>직업 <select id="guild-member-job"></select></label>
+            <button type="submit">명부에 추가</button>
+          </form>
+          <label>길드 공지<textarea id="guild-notice" rows="3" maxlength="160"></textarea></label>
+          <button id="guild-save-notice" type="button">공지 저장</button></div>
+      </dialog>
+      <dialog id="shop-dialog" class="progress-modal" aria-labelledby="shop-heading">
+        <form method="dialog" class="inventory-heading"><h2 id="shop-heading">새벽빛 외형 상점</h2><button>닫기</button></form>
+        <div class="shop-wallet"><strong id="shop-diamonds"></strong><button id="shop-topup" type="button">테스트 다이아 +300</button></div>
+        <div class="progress-layout"><div id="shop-preview" class="progress-preview"></div>
+        <section><div id="shop-list"></div><p id="shop-detail"></p><button id="shop-buy" type="button">구매 및 장착</button></section></div>
+      </dialog>
       <dialog id="skill-book" aria-labelledby="skill-book-title">
         <form method="dialog" class="inventory-heading"><h2 id="skill-book-title">전투 기술</h2><button>닫기</button></form>
         <p id="skill-points"></p>

@@ -1,4 +1,4 @@
-import { makeSkills } from './frontier-skills.js?v=impact1';
+import { makeSkills } from './frontier-skills.js?v=expansion1';
 export const races = [
   { id: 0, name: '아르카인', model: 'public/quality/combat/Character_1087358.glb', stats: [10, 11, 9, 9, 8, 11] },
   { id: 1, name: '울프킨', model: 'public/quality/combat/Character_1087409.glb', stats: [11, 10, 11, 8, 9, 9] },

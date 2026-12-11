@@ -1,7 +1,8 @@
-import { actorMaterial } from './village-render.js?v=impact2';
+import { vanity } from './frontier-vanity.js?v=expansion1';
+import { actorMaterial } from './village-render.js?v=expansion1';
 import * as THREE from 'three';
-import { loadModel, rig } from './village-world.js?v=impact2';
-import { rewardItem } from './frontier-quests.js?v=impact2';
+import { loadModel, rig } from './village-world.js?v=expansion1';
+import { rewardItem } from './frontier-quests.js?v=expansion1';
 
 const directory = 'public/quality/equipment/';
 
@@ -58,6 +59,7 @@ export async function loadEquipment(job, worn = defaults[job]) {
 }
 
 export function attachEquipment(actor, equipment) {
+  actor.currentEquipment=equipment;
   for (const model of actor.equipment ?? []) {
     model.removeFromParent();
     for(const material of model.userData.finishMaterials ?? [])material.dispose();
@@ -94,9 +96,10 @@ export function attachEquipment(actor, equipment) {
     body.skeleton.bones[bone].add(model);
     actor.equipment.push(model);
   }
+  actor.vanity?.refreshWeapon();
 }
 
-function mountPreview(host, profile, model) {
+export function mountPreview(host, profile, model) {
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(32, 1, .1, 20);
   camera.position.set(0,1.23,4.35);
@@ -141,7 +144,9 @@ function mountPreview(host, profile, model) {
     actor,
     animate(onFrame) {
       function draw(now) {
-        actor.motion.update(previous ? Math.min(.05,(now-previous)/1000) : 0);
+        const dt=previous ? Math.min(.05,(now-previous)/1000) : 0;
+        actor.motion.update(dt,0,actor.vanity?.mountedPreview?1.24:0);
+        actor.vanity?.update(dt,now,0);
         previous=now;
         onFrame();
         renderer.render(scene,camera);
@@ -153,10 +158,13 @@ function mountPreview(host, profile, model) {
       cancelAnimationFrame(frame);
       resize.disconnect();
       host.onkeydown=null;
+      actor.vanity?.dispose();
+      actor.vanity=null;
       attachEquipment(actor,[]);
       actor.mixer.stopAllAction();
       actor.visual.traverse(part=>{ if (part.material?.userData.profileTint) part.material.dispose(); });
       renderer.dispose();
+      renderer.forceContextLoss();
       canvas.remove();
     },
   };
@@ -313,6 +321,7 @@ export async function showInventory(profile, actor, model, vitals, savedItems, o
       try {
         preview=mountPreview(host,profile,model);
         attachEquipment(preview.actor,equipment);
+        vanity(preview.actor,actor.wearing??{},null,true);
         preview.animate(updateStats);
       } catch(error) {
         host.textContent='3D 미리보기를 열 수 없습니다.';

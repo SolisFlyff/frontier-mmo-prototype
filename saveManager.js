@@ -1,6 +1,7 @@
-import { questState } from './frontier-quests.js?v=impact1';
+import { advancement } from './frontier-progression.js?v=expansion1';
+import { questState } from './frontier-quests.js?v=expansion1';
 
-import { skillState } from './frontier-skills.js?v=impact1';
+import { skillState } from './frontier-skills.js?v=expansion1';
 
 const key = 'frontier.player.v1';
 const schema = 1;
@@ -19,7 +20,7 @@ function normalize(value) {
   return {
     version:schema,id:value.id,name:value.name,race:value.race,job:value.job,
     updatedAt:value.updatedAt,xp:count(value.xp),gold:count(value.gold),
-    quest:questState(value.quest),skills:skillState(value.skills,levelFor(value.xp)),
+    quest:questState(value.quest),growth:advancement(value.growth,levelFor(value.xp)),skills:skillState(value.skills,levelFor(value.xp)),
     hp:finite(value.hp) ? Math.max(0,value.hp) : null,
     mp:finite(value.mp) ? Math.max(0,value.mp) : null,
     position:p && finite(p.x) && finite(p.z) && Math.abs(p.x)<100000 && Math.abs(p.z)<100000 ?
