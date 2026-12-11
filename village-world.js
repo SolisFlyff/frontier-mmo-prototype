@@ -1,4 +1,4 @@
-import { actorMaterial, terrainNormal } from './village-render.js?v=questaudio1';
+import { actorMaterial, terrainNormal } from './village-render.js?v=pageshttps1';
 import * as THREE from 'three';
 import { GLTFLoader } from './vendor/GLTFLoader.js';
 import { clone } from './vendor/SkeletonUtils.js';
@@ -31,7 +31,7 @@ async function readMedia(path, oid, declared) {
 }
 
 async function resource(path, type) {
-  const pages = location.hostname === 'm-game.kro.kr' || location.hostname.endsWith('.github.io');
+  const pages = location.hostname.endsWith('.github.io');
   if (pages && type === 'arrayBuffer' && path.startsWith('public/quality/')) {
     // Branch-based Pages may publish an LFS pointer or omit the file.
     return readMedia(path);

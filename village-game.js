@@ -1,19 +1,19 @@
-import { toggleHudDialog } from './hud-dialogs.js?v=questaudio1';
-import { advancement, attributes } from './frontier-progression.js?v=questaudio1';
-import { progressionPanels } from './progression-panels.js?v=questaudio1';
-import { vanity } from './frontier-vanity.js?v=questaudio1';
-import { floatingText, setupChat } from './battleHud.js?v=questaudio1';
-import { makePipeline } from './village-render.js?v=questaudio1';
-import { combatEffects } from './combatEffects.js?v=questaudio1';
-import { sound } from './soundManager.js?v=questaudio1';
-import { description, power, skillState } from './frontier-skills.js?v=questaudio1';
+import { toggleHudDialog } from './hud-dialogs.js?v=pageshttps1';
+import { advancement, attributes } from './frontier-progression.js?v=pageshttps1';
+import { progressionPanels } from './progression-panels.js?v=pageshttps1';
+import { vanity } from './frontier-vanity.js?v=pageshttps1';
+import { floatingText, setupChat } from './battleHud.js?v=pageshttps1';
+import { makePipeline } from './village-render.js?v=pageshttps1';
+import { combatEffects } from './combatEffects.js?v=pageshttps1';
+import { sound } from './soundManager.js?v=pageshttps1';
+import { description, power, skillState } from './frontier-skills.js?v=pageshttps1';
 import * as THREE from 'three';
-import { QuestTrail, updateNameplates } from './village-navigation.js?v=questaudio1';
-import { World, START } from './village-world.js?v=questaudio1';
-import { attachEquipment, loadEquipment, showInventory } from './village-equipment.js?v=questaudio1';
+import { QuestTrail, updateNameplates } from './village-navigation.js?v=pageshttps1';
+import { World, START } from './village-world.js?v=pageshttps1';
+import { attachEquipment, loadEquipment, showInventory } from './village-equipment.js?v=pageshttps1';
 
-import { BASTION, chapters, GUIDE_NAME, questState, rewardItem, SANCTUARY, TITLE } from './frontier-quests.js?v=questaudio1';
-import { levelFor, writePlayer } from './saveManager.js?v=questaudio1';
+import { BASTION, chapters, GUIDE_NAME, questState, rewardItem, SANCTUARY, TITLE } from './frontier-quests.js?v=pageshttps1';
+import { levelFor, writePlayer } from './saveManager.js?v=pageshttps1';
 
 const $ = selector => document.querySelector(selector);
 let scene, targetMarker;

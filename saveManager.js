@@ -35,15 +35,17 @@ export function localPlayer() {
   catch { return null; }
 }
 
+const staticPages=location.hostname.endsWith('.github.io');
+const apiBase=new URL('./api/player/',import.meta.url);
 let pending, syncing=false, retryAt=0;
 
 async function upload() {
-  if(syncing || !pending || Date.now()<retryAt) return;
+  if(staticPages || syncing || !pending || Date.now()<retryAt) return;
   syncing=true;
   const current=pending;
   pending=null;
   try {
-    const response=await fetch('/api/player/save',{
+    const response=await fetch(new URL('save',apiBase),{
       method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},
       body:JSON.stringify(current),keepalive:true,signal:AbortSignal.timeout(5000),
     });
@@ -56,8 +58,9 @@ async function upload() {
 }
 
 export async function loadPlayer() {
+  if(staticPages) return localPlayer();
   try {
-    const response=await fetch('/api/player/load',{credentials:'same-origin',cache:'no-store',
+    const response=await fetch(new URL('load',apiBase),{credentials:'same-origin',cache:'no-store',
       headers:{Accept:'application/json'},signal:AbortSignal.timeout(3000)});
     if(response.status===404 || response.status===405) retryAt=Date.now()+60_000;
     if(response.ok && response.headers.get('content-type')?.includes('application/json')){

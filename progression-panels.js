@@ -1,9 +1,9 @@
-import { toggleHudDialog } from './hud-dialogs.js?v=questaudio1';
-import { advancement, attributes, catalogue, emblems, statInfo, statKeys, statLabels } from './frontier-progression.js?v=questaudio1';
-import { mountPreview, attachEquipment } from './village-equipment.js?v=questaudio1';
-import { vanity } from './frontier-vanity.js?v=questaudio1';
+import { toggleHudDialog } from './hud-dialogs.js?v=pageshttps1';
+import { advancement, attributes, catalogue, emblems, statInfo, statKeys, statLabels } from './frontier-progression.js?v=pageshttps1';
+import { mountPreview, attachEquipment } from './village-equipment.js?v=pageshttps1';
+import { vanity } from './frontier-vanity.js?v=pageshttps1';
 
-import { classes } from './village-roster.js?v=questaudio1';
+import { classes } from './village-roster.js?v=pageshttps1';
 
 const $=id=>document.getElementById(id);
 const node=(tag,text)=>{const element=document.createElement(tag);if(text!==undefined)element.textContent=text;return element;};
