@@ -1,4 +1,4 @@
-import { actorMaterial, terrainNormal } from './village-render.js?v=impact1';
+import { actorMaterial, terrainNormal } from './village-render.js?v=impact2';
 import * as THREE from 'three';
 import { GLTFLoader } from './vendor/GLTFLoader.js';
 import { clone } from './vendor/SkeletonUtils.js';

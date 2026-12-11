@@ -1,15 +1,15 @@
-import { floatingText, setupChat } from './battleHud.js?v=impact1';
-import { makePipeline } from './village-render.js?v=impact1';
-import { combatEffects } from './combatEffects.js?v=impact1';
-import { sound } from './soundManager.js?v=impact1';
-import { description, power, skillState } from './frontier-skills.js?v=impact1';
+import { floatingText, setupChat } from './battleHud.js?v=impact2';
+import { makePipeline } from './village-render.js?v=impact2';
+import { combatEffects } from './combatEffects.js?v=impact2';
+import { sound } from './soundManager.js?v=impact2';
+import { description, power, skillState } from './frontier-skills.js?v=impact2';
 import * as THREE from 'three';
-import { QuestTrail, updateNameplates } from './village-navigation.js?v=impact1';
-import { World, START } from './village-world.js?v=impact1';
-import { attachEquipment, loadEquipment, showInventory } from './village-equipment.js?v=impact1';
+import { QuestTrail, updateNameplates } from './village-navigation.js?v=impact2';
+import { World, START } from './village-world.js?v=impact2';
+import { attachEquipment, loadEquipment, showInventory } from './village-equipment.js?v=impact2';
 
-import { BASTION, chapters, GUIDE_NAME, questState, rewardItem, SANCTUARY, TITLE } from './frontier-quests.js?v=impact1';
-import { levelFor, writePlayer } from './saveManager.js?v=impact1';
+import { BASTION, chapters, GUIDE_NAME, questState, rewardItem, SANCTUARY, TITLE } from './frontier-quests.js?v=impact2';
+import { levelFor, writePlayer } from './saveManager.js?v=impact2';
 
 const $ = selector => document.querySelector(selector);
 let scene, targetMarker;

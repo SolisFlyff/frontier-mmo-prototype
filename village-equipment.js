@@ -1,7 +1,7 @@
-import { actorMaterial } from './village-render.js?v=impact1';
+import { actorMaterial } from './village-render.js?v=impact2';
 import * as THREE from 'three';
-import { loadModel, rig } from './village-world.js?v=impact1';
-import { rewardItem } from './frontier-quests.js?v=impact1';
+import { loadModel, rig } from './village-world.js?v=impact2';
+import { rewardItem } from './frontier-quests.js?v=impact2';
 
 const directory = 'public/quality/equipment/';
 
@@ -323,7 +323,8 @@ export async function showInventory(profile, actor, model, vitals, savedItems, o
       preview?.dispose();
       preview=null;
     });
-    document.getElementById('inventory-open').addEventListener('click',openPreview);
+    const dialogObserver=new MutationObserver(openPreview);
+    dialogObserver.observe(dialog,{attributes:true,attributeFilter:['open']});
     action.onclick=()=>toggle(current);
     function addLoot(loot){
       const stack=items.find(item=>item.id===loot.id);
