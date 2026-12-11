@@ -1,8 +1,8 @@
-import { vanity } from './frontier-vanity.js?v=expansion1';
-import { actorMaterial } from './village-render.js?v=expansion1';
+import { vanity } from './frontier-vanity.js?v=clearhud1';
+import { actorMaterial } from './village-render.js?v=clearhud1';
 import * as THREE from 'three';
-import { loadModel, rig } from './village-world.js?v=expansion1';
-import { rewardItem } from './frontier-quests.js?v=expansion1';
+import { loadModel, rig } from './village-world.js?v=clearhud1';
+import { rewardItem } from './frontier-quests.js?v=clearhud1';
 
 const directory = 'public/quality/equipment/';
 

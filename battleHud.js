@@ -30,10 +30,10 @@ export function floatingText(layer){
 }
 
 export function setupChat({author,onSay}){
-  const panel=document.getElementById('chat-body'), log=document.getElementById('chat-log');
+  const panel=document.getElementById('chat-panel'), log=document.getElementById('chat-log');
   const input=document.getElementById('chat-entry'),toggle=document.getElementById('chat-toggle');
   const records=[];
-  let filter='all';
+  let filter='all',expanded=false;
   function append(message){
     if(!message||typeof message.text!=='string')return;
     const text=message.text.trim().slice(0,240);
@@ -43,7 +43,8 @@ export function setupChat({author,onSay}){
     render();
   }
   function render(){
-    const shown=filter==='all'?records:records.filter(row=>row.kind==='system');
+    const visible=filter==='all'?records:records.filter(row=>row.kind==='system');
+    const shown=expanded?visible:visible.slice(-2);
     log.replaceChildren(...shown.map(message=>{
       const row=document.createElement('li');
       row.className=message.kind;
@@ -57,8 +58,10 @@ export function setupChat({author,onSay}){
     log.scrollTop=log.scrollHeight;
   }
   toggle.onclick=()=>{
-    panel.hidden=!panel.hidden;
-    toggle.setAttribute('aria-expanded',String(!panel.hidden));
+    expanded=!expanded;
+    panel.classList.toggle('expanded',expanded);
+    toggle.setAttribute('aria-expanded',String(expanded));
+    render();
   };
   for(const tab of document.querySelectorAll('[data-chat-tab]')){
     tab.onclick=()=>{

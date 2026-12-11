@@ -1,8 +1,9 @@
-import { advancement, attributes, catalogue, emblems, statInfo, statKeys, statLabels } from './frontier-progression.js?v=expansion1';
-import { mountPreview, attachEquipment } from './village-equipment.js?v=expansion1';
-import { vanity } from './frontier-vanity.js?v=expansion1';
+import { toggleHudDialog } from './hud-dialogs.js?v=clearhud1';
+import { advancement, attributes, catalogue, emblems, statInfo, statKeys, statLabels } from './frontier-progression.js?v=clearhud1';
+import { mountPreview, attachEquipment } from './village-equipment.js?v=clearhud1';
+import { vanity } from './frontier-vanity.js?v=clearhud1';
 
-import { classes } from './village-roster.js?v=expansion1';
+import { classes } from './village-roster.js?v=clearhud1';
 
 const $=id=>document.getElementById(id);
 const node=(tag,text)=>{const element=document.createElement(tag);if(text!==undefined)element.textContent=text;return element;};
@@ -34,6 +35,7 @@ export function progressionPanels({profile,avatar,actor,read,write,level,items,n
   function mount(host,wearing){
     preview?.dispose();
     preview=mountPreview(host,profile,avatar);
+    preview.owner=host.closest('dialog');
     attachEquipment(preview.actor,actor.currentEquipment??[]);
     vanity(preview.actor,wearing,null,true);
     preview.animate(()=>{});
@@ -128,7 +130,7 @@ export function progressionPanels({profile,avatar,actor,read,write,level,items,n
     ['guild-open',guild,renderGuild],
     ['shop-open',shop,()=>{renderShop();previewSelection();}],
   ]){
-    $(trigger).onclick=()=>{dialog.showModal();render();};
-    if(dialog!==guild)dialog.addEventListener('close',()=>{preview?.dispose();preview=null;});
+    $(trigger).onclick=()=>{if(toggleHudDialog(dialog))render();};
+    if(dialog!==guild)dialog.addEventListener('close',()=>{if(preview?.owner===dialog){preview.dispose();preview=null;}});
   }
 }

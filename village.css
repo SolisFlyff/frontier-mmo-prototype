@@ -192,3 +192,54 @@
  .progress-preview{min-height:200px}
 }
 @media(max-width:520px) and (orientation:portrait){.progress-layout{grid-template-columns:1fr}}
+
+
+/* Quiet HUD corners and a clear center in landscape. */
+.hud-identity{position:fixed;z-index:2;top:max(10px,env(safe-area-inset-top));left:max(10px,env(safe-area-inset-left));display:flex;align-items:flex-start;gap:8px;pointer-events:none}
+.hud-identity .map-panel{position:relative;padding:0;width:clamp(58px,9.4vw,92px);height:auto;background:none}
+.hud-identity .map-panel canvas{display:block;margin:0;width:100%;height:auto;aspect-ratio:1;border:1px solid #d6d9c1aa;border-radius:50%;box-shadow:0 2px 14px #050c14b0}
+.hud-identity .map-panel strong,.hud-identity .map-panel small{position:absolute;left:0;right:0;bottom:-13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:.53rem;font-weight:650;color:#ffefc8;text-shadow:0 1px 4px #0b101b}
+.hud-identity .map-panel small{bottom:-23px}
+.hud-identity .vitals{position:static;min-width:87px;width:clamp(95px,17vw,155px);padding:3px 0;border:0;background:none;text-shadow:0 1px 5px #000}
+.hud-identity .name-row{flex-wrap:nowrap;align-items:center;font-size:.73rem;margin-bottom:4px;gap:4px}
+.hud-identity .name-row b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#heroLevel{color:#f3d9a4;white-space:nowrap}
+.hud-identity .bar{height:4px;margin:3px 0;background:#111a25c2}
+#buff-status{display:block;margin-top:4px;width:max-content;max-width:155px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:0;border:0;background:none}
+#save-status:not(:empty){display:block;color:#ffd5a0;font-size:.58rem}
+.hud-menu{position:fixed;z-index:2;top:max(10px,env(safe-area-inset-top));right:max(10px,env(safe-area-inset-right));display:flex;gap:5px}
+.hud-menu button{position:relative;display:grid;place-items:center;padding:0;width:clamp(29px,4vw,36px);height:clamp(29px,4vw,36px);border-radius:50%;background:#182536b3;border:1px solid #d5d6c264;color:#f7e3b8;font-size:.94rem;box-shadow:0 2px 9px #0005}
+.hud-menu button:hover,.hud-menu button:focus-visible{background:#344759;outline:1px solid #eed19c}
+.hud-menu kbd{position:absolute;right:-2px;bottom:-2px;background:#152131;color:#eddfbe;border:1px solid #d1d6c04d;border-radius:4px;min-width:10px;padding:0 1px;font:8px system-ui}
+.hud-quest{position:fixed;z-index:2;right:max(10px,env(safe-area-inset-right));top:31%;width:clamp(126px,19vw,200px);padding:4px 8px;background:#1321329e;border:1px solid #c5aa6d52;border-left:2px solid #e6c384;border-radius:5px;font-size:.69rem}
+.hud-quest #quest-guide{border:0;padding:2px 0;background:none;color:#ffe7b8;font-weight:700;line-height:1.2}
+.hud-quest p{margin:.12rem 15px .16rem 0;line-height:1.27}
+.hud-quest #talk{position:absolute;right:4px;bottom:4px;padding:0 3px;min-height:15px;font-size:.59rem;background:#27354a95}
+#quest-distance{display:inline;margin-left:4px;font-size:.59rem;color:#bbecf1}
+#chat-panel{width:clamp(155px,21vw,255px);left:max(12px,env(safe-area-inset-left));bottom:calc(clamp(95px,28vh,143px) + env(safe-area-inset-bottom));padding:3px 5px;background:#12203083;backdrop-filter:none;border-color:#afcbd23c}
+#chat-toggle{min-height:19px;padding:0 5px;border:0;background:none;color:#e6dbbc;font-size:.61rem}
+#chat-panel:not(.expanded) .chat-tabs,#chat-panel:not(.expanded) #chat-form{display:none}
+#chat-panel:not(.expanded) #chat-log{height:2.45em;line-height:1.2;overflow:hidden;font-size:.62rem;margin:0;padding:0 2px;background:none}
+#chat-panel:not(.expanded) #chat-log li{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#chat-panel:not(.expanded) #chat-log:empty{display:none}
+#chat-panel.expanded{background:#142238ed;width:min(320px,48vw)}
+#joy{width:clamp(69px,22vh,101px);height:clamp(69px,22vh,101px);margin-bottom:4px;opacity:.66}
+#joy:active{opacity:1}
+#knob{width:34%;height:34%}
+.skills{--unit:clamp(38px,9.8vh,56px);width:calc(var(--unit)*4);height:calc(var(--unit)*3.05);margin-bottom:4px}
+.skills .skill:not(.cool) small{display:none}
+.skills .skill .icon{font-size:1.08rem}
+.mount-button{right:calc(var(--unit)*3.22);bottom:calc(var(--unit)*.98);width:calc(var(--unit)*.74);height:calc(var(--unit)*.74)}
+.mount-button span{font-size:.94rem}.mount-button small{font-size:.44rem}
+#exp-panel{min-height:10px;padding-bottom:max(1px,env(safe-area-inset-bottom))}
+#exp-label{font-size:.49rem;line-height:10px}
+#play-screen dialog{border:1px solid #a2c2be78;border-radius:10px;background:linear-gradient(156deg,#182a3ae9,#0c1723f0);color:#f2f5ef;box-shadow:0 14px 58px #000b;backdrop-filter:blur(10px);max-height:86dvh}
+#play-screen dialog::backdrop{background:#07111e9c}
+#play-screen dialog h2{font-size:1.04rem}
+#play-screen .inventory-heading{padding:0 0 7px;border-bottom:1px solid #879f9f56}
+@media(max-height:460px) and (orientation:landscape){
+ .hud-identity .map-panel{width:57px}
+ .hud-quest{top:26%;width:140px}
+ #chat-panel{bottom:calc(91px + env(safe-area-inset-bottom))}
+ #chat-log{height:45px}
+}

@@ -6,11 +6,11 @@
   <link rel="manifest" href="./manifest.json">
   <link rel="icon" href="data:,">
   <title>Frontier — 황혼 평원</title>
-  <link rel="stylesheet" href="./village.css?v=expansion1">
+  <link rel="stylesheet" href="./village.css?v=clearhud1">
   <script type="importmap">{"imports":{"three":"./vendor/three.module.js"}}</script>
   <script type="module">
     const guest = document.getElementById('guest');
-    import('./character-creation.js?v=expansion1').then(() => { guest.disabled = false; }).catch(error => {
+    import('./character-creation.js?v=clearhud1').then(() => { guest.disabled = false; }).catch(error => {
       console.error(error);
       document.getElementById('title-status').textContent = '게임 모듈을 불러오지 못했습니다. 다시 시도해 주세요.';
       guest.disabled = false;
@@ -65,7 +65,7 @@
       <div id="battle-floats" aria-hidden="true"></div>
       <strong id="level-banner" role="status" hidden></strong>
       <section id="chat-panel" class="panel" aria-label="채팅">
-        <button id="chat-toggle" type="button" aria-expanded="true">채팅</button>
+        <button id="chat-toggle" type="button" aria-expanded="false">채팅</button>
         <div id="chat-body">
           <div class="chat-tabs">
             <button type="button" data-chat-tab="all" aria-pressed="true">전체</button>
@@ -79,34 +79,32 @@
         <div id="exp-meter" role="progressbar" aria-label="레벨 진행도" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i></i></div>
         <span id="exp-label"></span>
       </div>
-      <section class="panel vitals" aria-label="캐릭터 상태">
-        <div class="name-row"><b id="heroName"></b><span id="heroRole"></span><span id="heroXP">경험치 0 · 0 골드</span><span id="save-status" role="status"></span></div>
-        <div class="label"><span>체력</span><span id="hptext"></span></div>
-        <div class="bar"><i id="hp" class="hp"></i></div>
-        <div class="label"><span>마나</span><span id="mptext"></span></div>
-        <div class="bar"><i id="mp" class="mp"></i></div>
-      </section>
-      <aside class="navigator">
-        <section class="panel map-panel" aria-label="미니맵">
+      <div class="hud-identity">
+        <section class="map-panel" aria-label="미니맵">
           <canvas id="minimap" width="148" height="148" aria-label="현재 위치와 주변 NPC"></canvas>
           <strong id="region-name">여명의 요새</strong><small id="map-marker"></small>
         </section>
-        <section class="panel quest" aria-label="퀘스트 안내">
-          <button id="quest-guide" type="button"><span id="quest-title">황혼의 부름</span> · 길 안내 <span id="quest-distance"></span></button>
-          <p id="questText" aria-live="polite"></p><button id="talk" type="button">대화 · E</button>
+        <section class="vitals" aria-label="캐릭터 상태">
+          <div class="name-row"><b id="heroName"></b><span id="heroLevel"></span></div>
+          <span id="heroRole" class="visually-hidden"></span><span id="heroXP" class="visually-hidden"></span>
+          <span id="save-status" role="status"></span>
+          <div class="bar" aria-label="체력"><i id="hp" class="hp"></i><span id="hptext" class="visually-hidden"></span></div>
+          <div class="bar" aria-label="마나"><i id="mp" class="mp"></i><span id="mptext" class="visually-hidden"></span></div>
+          <span id="buff-status" hidden role="status"></span>
         </section>
-        <button id="inventory-open" type="button">가방 / 장비 (I)</button>
-        <button id="help" type="button">조작 안내</button>
-      </aside>
-      <div class="utility">
-        <button id="skills-open" type="button">스킬 (K)</button>
-        <button id="audio-open" type="button">사운드</button>
-        <button id="stats-open" type="button">상태창 (C)</button>
-        <button id="guild-open" type="button">길드 (G)</button>
-        <button id="shop-open" type="button">캐시샵</button>
-        <button id="mount-toggle" type="button" aria-label="탑승 또는 하차 R" aria-pressed="false">♞ R</button>
-        <span id="buff-status" hidden role="status"></span>
       </div>
+      <nav class="hud-menu" aria-label="게임 메뉴">
+        <button id="inventory-open" type="button" aria-label="가방" title="가방 (I)"><span aria-hidden="true">▤</span><kbd>I</kbd></button>
+        <button id="stats-open" type="button" aria-label="캐릭터 상태" title="캐릭터 상태 (C)"><span aria-hidden="true">◈</span><kbd>C</kbd></button>
+        <button id="skills-open" type="button" aria-label="스킬" title="스킬 (K)"><span aria-hidden="true">✦</span><kbd>K</kbd></button>
+        <button id="guild-open" type="button" aria-label="길드" title="길드 (G)"><span aria-hidden="true">⚑</span><kbd>G</kbd></button>
+        <button id="shop-open" type="button" aria-label="외형 상점" title="외형 상점"><span aria-hidden="true">◇</span></button>
+        <button id="audio-open" type="button" aria-label="설정" title="사운드 설정"><span aria-hidden="true">⚙</span></button>
+      </nav>
+      <aside class="quest hud-quest" aria-label="메인 퀘스트">
+        <button id="quest-guide" type="button"><span id="quest-title">황혼의 부름</span><span id="quest-distance"></span></button>
+        <p id="questText" aria-live="polite"></p><button id="talk" type="button" title="대화 (E)" aria-label="대화">E</button>
+      </aside>
       <dialog id="stats-dialog" class="progress-modal" aria-labelledby="stats-heading">
         <form method="dialog" class="inventory-heading"><h2 id="stats-heading">개척자 상태창</h2><button>닫기</button></form>
         <div class="progress-layout"><div id="stats-preview" class="progress-preview"></div>
@@ -198,6 +196,7 @@
         <button type="button" id="basic-attack" class="combat-button main-attack" aria-label="기본 공격 F"><span aria-hidden="true">⚔</span><small>공격</small><em></em></button>
         <button type="button" id="dodge" class="combat-button dash" aria-label="회피 Space"><span aria-hidden="true">↗</span><small>회피</small><em></em></button>
         <button type="button" id="auto-hunt" class="combat-button auto" aria-label="자동 사냥" aria-pressed="false">AUTO</button>
+        <button id="mount-toggle" class="combat-button mount-button" type="button" aria-label="탑승 또는 하차 (R)" aria-pressed="false"><span aria-hidden="true">♞</span><small>R</small></button>
       </div>
     </section>
   </main>

@@ -1,18 +1,19 @@
-import { advancement, attributes } from './frontier-progression.js?v=expansion1';
-import { progressionPanels } from './progression-panels.js?v=expansion1';
-import { vanity } from './frontier-vanity.js?v=expansion1';
-import { floatingText, setupChat } from './battleHud.js?v=expansion1';
-import { makePipeline } from './village-render.js?v=expansion1';
-import { combatEffects } from './combatEffects.js?v=expansion1';
-import { sound } from './soundManager.js?v=expansion1';
-import { description, power, skillState } from './frontier-skills.js?v=expansion1';
+import { toggleHudDialog } from './hud-dialogs.js?v=clearhud1';
+import { advancement, attributes } from './frontier-progression.js?v=clearhud1';
+import { progressionPanels } from './progression-panels.js?v=clearhud1';
+import { vanity } from './frontier-vanity.js?v=clearhud1';
+import { floatingText, setupChat } from './battleHud.js?v=clearhud1';
+import { makePipeline } from './village-render.js?v=clearhud1';
+import { combatEffects } from './combatEffects.js?v=clearhud1';
+import { sound } from './soundManager.js?v=clearhud1';
+import { description, power, skillState } from './frontier-skills.js?v=clearhud1';
 import * as THREE from 'three';
-import { QuestTrail, updateNameplates } from './village-navigation.js?v=expansion1';
-import { World, START } from './village-world.js?v=expansion1';
-import { attachEquipment, loadEquipment, showInventory } from './village-equipment.js?v=expansion1';
+import { QuestTrail, updateNameplates } from './village-navigation.js?v=clearhud1';
+import { World, START } from './village-world.js?v=clearhud1';
+import { attachEquipment, loadEquipment, showInventory } from './village-equipment.js?v=clearhud1';
 
-import { BASTION, chapters, GUIDE_NAME, questState, rewardItem, SANCTUARY, TITLE } from './frontier-quests.js?v=expansion1';
-import { levelFor, writePlayer } from './saveManager.js?v=expansion1';
+import { BASTION, chapters, GUIDE_NAME, questState, rewardItem, SANCTUARY, TITLE } from './frontier-quests.js?v=clearhud1';
+import { levelFor, writePlayer } from './saveManager.js?v=clearhud1';
 
 const $ = selector => document.querySelector(selector);
 let scene, targetMarker;
@@ -69,6 +70,7 @@ function saveProgress(replace=false) {
 function progressHud() {
   $('#heroRole').textContent=profile.race.name+' · '+profile.job.name+' · Lv. '+levelFor(xp)+(quest.phase==='complete'?' · ['+TITLE+']':'');
   $('#heroXP').textContent=gold+' 골드';
+  $('#heroLevel').textContent='Lv. '+levelFor(xp);
   const level=levelFor(xp),base=50*(level-1)**2,next=50*level**2;
   const ratio=100*(xp-base)/(next-base);
   const gauge=$('#exp-meter');
@@ -412,12 +414,11 @@ function bindInputs() {
   }
   addEventListener('keydown', e => {
     const key = e.key.toLowerCase();
-    if (panelOpen() || mobilePortrait() || e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
-    if (key==='k' && !e.repeat) $('#skills-open').click();
-    if (key==='c' && !e.repeat) $('#stats-open').click();
-    if (key==='g' && !e.repeat) $('#guild-open').click();
+    if (mobilePortrait() || e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement || e.target instanceof HTMLSelectElement) return;
+    const menu={i:'inventory-open',c:'stats-open',k:'skills-open',g:'guild-open'}[key];
+    if(menu&&!e.repeat){e.preventDefault();$('#'+menu).click();return;}
+    if(panelOpen())return;
     if (key==='r' && !e.repeat) toggleMount();
-    if (key === 'i' && !e.repeat) $('#inventory-open').click();
     if (key === 'e' && !e.repeat) talk();
     if (/^[1-4]$/.test(key) && !e.repeat) useSkill(Number(key) - 1);
     if (!e.repeat && e.code==='KeyF') basicAttack(performance.now());
@@ -438,7 +439,7 @@ function bindInputs() {
   $('#inventory-open').addEventListener('click', () => {
     keys.clear();
     resetStick();
-    $('#inventory').showModal();
+    toggleHudDialog($('#inventory'));
   });
   $('#talk').addEventListener('click',talk);
   sound.bind($('#audio-settings'));
@@ -446,7 +447,7 @@ function bindInputs() {
     $('#'+button).addEventListener('click',()=>{
       keys.clear();resetStick();
       if(dialog==='skill-book')renderSkillBook();
-      $('#'+dialog).showModal();
+      toggleHudDialog($('#'+dialog));
     });
   }
   $('#quest-confirm').addEventListener('click',()=>{const action=talkAction;talkAction=null;action?.();});
@@ -456,7 +457,7 @@ function bindInputs() {
   addEventListener('resize', () => {
     if (mobilePortrait()) { keys.clear(); resetStick(); drag=null; }
   });
-  $('#help').addEventListener('click', () => say('WASD 또는 조이스틱 이동 · 드래그 시점 · 적 선택 · 1–4 스킬'));
+
 
 }
 
