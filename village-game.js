@@ -1,29 +1,36 @@
+import { combatEffects } from './combatEffects.js?v=skills1';
+import { sound } from './soundManager.js?v=skills1';
+import { description, power, skillState } from './frontier-skills.js?v=skills1';
 import * as THREE from 'three';
-import { QuestTrail, updateNameplates } from './village-navigation.js?v=story1';
-import { World, START } from './village-world.js?v=story1';
-import { attachEquipment, loadEquipment, showInventory } from './village-equipment.js?v=story1';
+import { QuestTrail, updateNameplates } from './village-navigation.js?v=skills1';
+import { World, START } from './village-world.js?v=skills1';
+import { attachEquipment, loadEquipment, showInventory } from './village-equipment.js?v=skills1';
 
-import { BASTION, chapters, GUIDE_NAME, questState, rewardItem, SANCTUARY, TITLE } from './frontier-quests.js?v=story1';
-import { levelFor, writePlayer } from './saveManager.js?v=story1';
+import { BASTION, chapters, GUIDE_NAME, questState, rewardItem, SANCTUARY, TITLE } from './frontier-quests.js?v=skills1';
+import { levelFor, writePlayer } from './saveManager.js?v=skills1';
 
 const $ = selector => document.querySelector(selector);
 let scene, targetMarker;
 const camera = new THREE.PerspectiveCamera(58, innerWidth / innerHeight, 0.12, 450);
-let world, profile, skills, trail;
+let world, profile, skills, trail, effects;
+let training=skillState(null,1), buff=null;
+const unlocked=skill=>levelFor(xp)>=skill.level;
+const currentSkill=id=>power(skills[id],training.ranks[id]);
+const panelOpen=()=>['inventory','quest-dialog','skill-book','audio-settings'].some(id=>$('#'+id).open);
 const slots = [...document.querySelectorAll('.skill')];
 const ends = [0, 0, 0, 0];
 const combatAim = new THREE.Vector2();
 const dodgeDirection = new THREE.Vector2();
 const turn = new THREE.Quaternion();
 const upAxis = new THREE.Vector3(0,1,0);
-let auto = false, autoSlot = 0, attackUntil = 0, basicUntil = 0;
+let auto = false, attackUntil = 0, basicUntil = 0;
 let dodgeUntil = 0, dodgeReady = 0, xp = 0, gold = 0;
 let playerId, items, saveEnabled = false, nextSaveAt = 0;
 function saveProgress(replace=false) {
   if(!saveEnabled || !player || !profile) return;
   const {x,y,z}=player.root.position;
   const written=writePlayer({id:playerId,name:profile.name,race:profile.race.id,job:profile.job.id,
-    position:{x,y,z,yaw},hp,mp,xp,gold,quest,items},replace);
+    position:{x,y,z,yaw},hp,mp,xp,gold,quest,items,skills:training},replace);
   if(!written) $('#save-status').textContent='이 브라우저에 진행 상태를 저장할 수 없습니다.';
 }
 function progressHud() {
@@ -46,7 +53,7 @@ const cameraRay = new THREE.Ray();
 let respawnAt = 0;
 const ray = new THREE.Raycaster();
 const screen = new THREE.Vector2();
-let player, renderer, sun, target, stickPointer, drag, layoutTimer, summon;
+let player, renderer, sun, target, stickPointer, drag, layoutTimer;
 let yaw = -1.28, pitch = 0.38, hp, mp, last = 0, notifyUntil = 0;
 let quest=questState(null), talkAction=null, routeToGuide=false;
 let cameraReady = false;
@@ -68,15 +75,6 @@ function marker(color, radius) {
 }
 
 
-const effects = [];
-
-function markAttack(position, color) {
-  const mesh = marker(color, 1);
-  mesh.position.copy(position);
-  mesh.position.y += 0.14;
-  effects.push({ mesh, ends: performance.now() + 480 });
-}
-
 function select(record) {
   target = record?.root && !record.defeated ? record : null;
   $('#target').style.display = target ? 'block' : 'none';
@@ -93,11 +91,12 @@ function hud(now) {
   $('#mp').style.width = 100 * mp / profile.maxMp + '%';
   $('#mptext').textContent = Math.floor(mp) + ' / ' + profile.maxMp;
   for (let i = 0; i < slots.length; i++) {
-    const remaining = Math.max(0, ends[i] - now);
+    const skill=currentSkill(training.order[i]);
+    const remaining = Math.max(0, ends[skill.id] - now);
     slots[i].classList.toggle('cool', remaining > 0);
-    slots[i].classList.toggle('short-mana', mp < skills[i].cost);
+    slots[i].classList.toggle('short-mana', mp < skill.cost);
     slots[i].querySelector('em').textContent = remaining > 0 ? (remaining / 1000).toFixed(1) : '';
-    slots[i].style.setProperty('--cool', remaining / (skills[i].cooldown * 1000) * 100 + '%');
+    slots[i].style.setProperty('--cool', remaining / (skill.cooldown * 1000) * 100 + '%');
   }
   for (const [button,end,duration] of [[attackButton,basicUntil,850],[dodgeButton,dodgeReady,2600]]) {
     const remaining=Math.max(0,end-now);
@@ -105,6 +104,9 @@ function hud(now) {
     button.style.setProperty('--cool',remaining/duration*100+'%');
     button.querySelector('em').textContent=remaining ? (remaining/1000).toFixed(1) : '';
   }
+  const badge=$('#buff-status');
+  badge.hidden=!buff;
+  if(buff) badge.textContent='✧ '+buff.name+' · '+Math.ceil((buff.until-now)/1000)+'초';
   if (now >= notifyUntil) $('#notice').classList.remove('show');
 }
 
@@ -124,48 +126,98 @@ function reachable(record,range) {
     distance(player.root.position,record.root.position)<=range;
 }
 
+function targetsFor(skill) {
+  const position=player.root.position;
+  const valid=reachable(target,skill.range);
+  if(!skill.radius) return valid ? [target] : [];
+  const center=profile.job.id>=2 && valid ? target.root.position : position;
+  return world.actors.filter(enemy=>enemy.root&&enemy.hostile&&!enemy.defeated&&
+    Math.abs(center.y-enemy.root.position.y)<3.5&&distance(center,enemy.root.position)<=skill.radius);
+}
+
 function cast(skill,index,now,quiet=false) {
-  if (!profile || !player || respawnAt || now<attackUntil || now<dodgeUntil) return false;
-  if (now<(index<0?basicUntil:ends[index])) return false;
-  if (skill.damage && !reachable(target,skill.range)) {
-    if (!quiet) say(target?.hostile ? '대상이 사거리 밖에 있습니다' : '먼저 적 몬스터를 선택하세요');
-    return false;
-  }
-  if (mp<skill.cost) {
-    if (!quiet) say('마나가 부족합니다');
-    return false;
-  }
-  if (index<0) basicUntil=now+850;
+  if(!profile || !player || respawnAt || now<attackUntil || now<dodgeUntil || panelOpen())return false;
+  if(index>=0&&!unlocked(skill)){if(!quiet)say('레벨 '+skill.level+'에 해금됩니다');return false;}
+  if(now<(index<0?basicUntil:ends[index]) || (skill.duration&&buff))return false;
+  const victims=skill.damage?targetsFor(skill):[];
+  if(skill.damage&&!victims.length){if(!quiet)say('사거리 안에 공격할 대상이 없습니다');return false;}
+  if(mp<skill.cost){if(!quiet)say('마나가 부족합니다');return false;}
+  if(index<0)basicUntil=now+850;
   else ends[index]=now+skill.cooldown*1000;
   attackUntil=now+410;
   mp-=skill.cost;
-  if (skill.damage) {
-    const origin=player.root.position, goal=target.root.position;
-    face(player.root,goal.x-origin.x,goal.z-origin.z,.15);
-  }
+  const origin=player.root.position;
   player.motion.play(index<0?'attack':'skill',true);
-  if (skill.heal) {
-    hp = Math.min(profile.maxHp, hp + skill.heal);
-    markAttack(player.root.position, profile.job.color);
-    say(skill.name + ' · 체력 회복');
-  } else if (skill.summon) {
-    removeSummon();
-    summon = world.actor(world.monsters[0], 1);
-    summon.until = now + 10000;
-    summon.nextHit = now;
-    world.place(summon.root, player.root.position.x + 1.2, player.root.position.z);
-    say('동료 야수가 10초 동안 합류합니다');
-  } else {
-    markAttack(target.root.position, profile.job.color);
-    damage(target, skill.damage);
+  if(skill.duration){
+    buff={name:skill.name,heal:skill.healOverTime,until:now+skill.duration*1000};
+    effects.burst(origin,1.55,'buff');
+    sound.play('buff');
+    return true;
   }
+  const selected=target;
+  const goal=reachable(selected,skill.range) ? selected.root.position : victims[0].root.position;
+  face(player.root,goal.x-origin.x,goal.z-origin.z,.15);
+  const center=skill.radius&&profile.job.id<2?origin:goal;
+  const type=skill.stagger?'ultimate':skill.radius?'area':'hit';
+  effects.burst(center,skill.radius,type);
+  sound.play(skill.radius?type:profile.job.id<2?'blade':profile.job.id===2?'arrow':'magic');
+  const trainingBonus=items?.some(item=>item.id===910009&&item.count>0) ? 4 : 0;
+  const gearBonus=items?.some(item=>item.id===910003&&item.equipped) ? 6 :
+    items?.some(item=>item.id===910008&&item.equipped) ? 3 : 0;
+  for(const enemy of victims){
+    if(skill.stagger) enemy.staggerUntil=now+skill.stagger*1000;
+    const critical=buff&&!buff.heal&&Math.random()<.18;
+    damage(enemy,Math.round((skill.damage+trainingBonus+gearBonus)*(buff&&!buff.heal?1.22:1)*(critical?1.5:1)));
+  }
+  if(selected && !selected.defeated) select(selected);
   return true;
 }
 
-function useSkill(index) {
-  if(skills) cast(skills[index],index,performance.now());
+function useSkill(slot) {
+  if(skills){const id=training.order[slot];cast(currentSkill(id),id,performance.now());}
 }
 
+function updateSkillSlots(){
+  for(let i=0;i<slots.length;i++){
+    const skill=currentSkill(training.order[i]);
+    slots[i].querySelector('.icon').textContent=unlocked(skill)?skill.icon:'◇';
+    slots[i].querySelector('small').textContent=unlocked(skill)?skill.name:'Lv. '+skill.level;
+    slots[i].classList.toggle('locked',!unlocked(skill));
+    slots[i].setAttribute('aria-label',(i+1)+'번 '+skill.name+(unlocked(skill)?'':' · 잠김'));
+    slots[i].title=skill.name+' · '+description(skill);
+  }
+}
+
+function renderSkillBook(){
+  const list=$('#skill-list'), level=levelFor(xp);
+  training=skillState(training,level);
+  $('#skill-points').textContent='남은 스킬 포인트 '+training.points;
+  list.replaceChildren(...skills.map(base=>{
+    const skill=currentSkill(base.id), row=document.createElement('section');
+    row.className='skill-entry';
+    const header=document.createElement('strong');
+    header.textContent=skill.icon+' '+skill.name+' · '+(unlocked(skill)?'등급 '+skill.rank:'잠김');
+    const detail=document.createElement('p');
+    detail.textContent='필요 Lv. '+skill.level+' · 마나 '+skill.cost+' · 재사용 '+skill.cooldown+'초 · '+description(skill);
+    const improve=document.createElement('button');
+    improve.type='button';improve.textContent='강화';improve.disabled=!unlocked(skill)||!training.points||skill.rank>=5;
+    improve.onclick=()=>{training.ranks[skill.id]++;training=skillState(training,level);updateSkillSlots();renderSkillBook();saveProgress();};
+    const label=document.createElement('label');
+    label.textContent=' 슬롯 ';
+    const select=document.createElement('select');
+    select.setAttribute('aria-label',skill.name+' 슬롯');
+    select.disabled=!unlocked(skill);
+    for(let i=0;i<4;i++)select.add(new Option(String(i+1),String(i)));
+    select.value=String(training.order.indexOf(skill.id));
+    select.onchange=()=>{
+      const previous=training.order.indexOf(skill.id),next=Number(select.value);
+      [training.order[previous],training.order[next]]=[training.order[next],training.order[previous]];
+      updateSkillSlots();renderSkillBook();saveProgress();
+    };
+    label.append(select);
+    row.append(header,detail,improve,label);return row;
+  }));
+}
 function basicAttack(now,quiet=false) {
   if (!skills) return false;
   if (!quiet && (!target?.hostile || target.defeated)) {
@@ -192,8 +244,7 @@ function setAuto(enabled) {
 
 function autoHunt(now) {
   combatAim.set(0,0);
-  if (!auto || stickPointer!==null || movementKeys.some(key=>keys.has(key)) || now<dodgeUntil ||
-      $('#inventory').open || $('#quest-dialog').open) return;
+  if (!auto || stickPointer!==null || movementKeys.some(key=>keys.has(key)) || now<dodgeUntil || panelOpen()) return;
   const enemy=nearestMonster(30);
   if(!enemy) return;
   if(target!==enemy) select(enemy);
@@ -202,10 +253,12 @@ function autoHunt(now) {
     combatAim.set(goal.x-origin.x,goal.z-origin.z).normalize();
     return;
   }
-  for(let step=0;step<skills.length;step++){
-    const index=(autoSlot+step)%skills.length,skill=skills[index];
-    if ((skill.heal && hp>profile.maxHp*.72) || (skill.summon && summon)) continue;
-    if(cast(skill,index,now,true)){autoSlot=(index+1)%skills.length;return;}
+  const priorities=[2,1,3,0];
+  for(const id of priorities){
+    const skill=currentSkill(id);
+    if(skill.healOverTime&&hp>=profile.maxHp*.8)continue;
+    if(skill.stagger&&targetsFor(skill).length<2&&!enemy.boss)continue;
+    if(cast(skill,id,now,true))return;
   }
   basicAttack(now,true);
 }
@@ -294,7 +347,8 @@ function bindInputs() {
   }
   addEventListener('keydown', e => {
     const key = e.key.toLowerCase();
-    if ($('#inventory').open || $('#quest-dialog').open || mobilePortrait()) return;
+    if (panelOpen() || mobilePortrait()) return;
+    if (key==='k' && !e.repeat) $('#skills-open').click();
     if (key === 'i' && !e.repeat) $('#inventory-open').click();
     if (key === 'e' && !e.repeat) talk();
     if (/^[1-4]$/.test(key) && !e.repeat) useSkill(Number(key) - 1);
@@ -318,6 +372,14 @@ function bindInputs() {
     $('#inventory').showModal();
   });
   $('#talk').addEventListener('click',talk);
+  sound.bind($('#audio-settings'));
+  for(const [button,dialog] of [['skills-open','skill-book'],['audio-open','audio-settings']]){
+    $('#'+button).addEventListener('click',()=>{
+      keys.clear();resetStick();
+      if(dialog==='skill-book')renderSkillBook();
+      $('#'+dialog).showModal();
+    });
+  }
   $('#quest-confirm').addEventListener('click',()=>{const action=talkAction;talkAction=null;action?.();});
   document.addEventListener('frontier-potion',()=>{hp=Math.min(profile.maxHp,hp+45);saveProgress();say('새벽이슬 회복약 사용');});
   $('.quest').addEventListener('click', event=>{ if (!event.target.closest('#talk')) startGuide(); });
@@ -358,6 +420,7 @@ function walk(dt,now) {
   input.set(input.x * c - input.y * s, -input.x * s - input.y * c).multiplyScalar(sprint ? 6.6 : 3.4);
   if (now<dodgeUntil) input.copy(dodgeDirection).multiplyScalar(11);
   else if(combatAim.lengthSq()) input.copy(combatAim).multiplyScalar(6.6);
+  if (buff&&!buff.heal&&now>=dodgeUntil) input.multiplyScalar(1.18);
   velocity.lerp(input,1-Math.exp(-(now<dodgeUntil?35:16)*dt));
   if (velocity.lengthSq() < 0.08) {
     player.motion.play('idle');
@@ -379,6 +442,7 @@ function enemies(dt) {
     enemy.motion.update(dt,enemy.speed ?? 0);
     enemy.speed=0;
     if (!profile || !enemy.hostile || enemy.practice || enemy.defeated || respawnAt) continue;
+    if((enemy.staggerUntil??0)>performance.now())continue;
     const p = enemy.root.position, goal = player.root.position;
     const d = distance(p, goal);
     enemy.cool -= dt;
@@ -477,7 +541,10 @@ function claimChapter() {
   const chapter=chapters[quest.chapter];
   if(!chapter || (quest.phase!=='ready' && !(quest.phase==='available'&&chapter.type==='talk'))) return;
   quest=questState({chapter:quest.chapter+1,phase:'available'});
+  const before=levelFor(xp);
   xp+=chapter.xp;
+  sound.play('quest');
+  if(levelFor(xp)>before){sound.play('level');training=skillState(training,levelFor(xp));updateSkillSlots();}
   gold+=chapter.gold;
   document.dispatchEvent(new CustomEvent('frontier-loot',{detail:chapter.rewards.map(id=>({...rewardItem(id,profile.job.id),count:id===910004?3:1}))}));
   progressHud();
@@ -520,6 +587,7 @@ function damage(record, amount) {
       const gain=5+(record.level||1)*3;
       const before=levelFor(xp);
       xp+=gain;
+      if(levelFor(xp)>before){sound.play('level');training=skillState(training,levelFor(xp));updateSkillSlots();}
       gold+=2+(record.level||1);
       progressHud();
       const drops=[{...rewardItem(900001,profile.job.id),count:1}];
@@ -532,28 +600,6 @@ function damage(record, amount) {
     record.motion.play("hit", true);
   }
   select(record);
-}
-
-function removeSummon() {
-  if (!summon) return;
-  summon.mixer.stopAllAction();
-  scene.remove(summon.root);
-  summon = null;
-}
-
-function summonFrame(dt, now) {
-  if (!summon) return;
-  if (now > summon.until) return removeSummon();
-  const goal = target?.hostile && target.root && !target.defeated ? target.root.position : player.root.position;
-  const p = summon.root.position;
-  const d = distance(p, goal);
-  if (d > 1.8) world.place(summon.root, p.x + (goal.x-p.x)/d*dt*6, p.z + (goal.z-p.z)/d*dt*6, .5);
-  if (d <= 2.2 && target?.hostile && now > summon.nextHit) {
-    summon.nextHit = now + 1000;
-    damage(target, 8);
-  }
-  summon.motion.play(d > 1.8 ? "run" : "idle");
-  summon.motion.update(dt);
 }
 
 function minimap() {
@@ -642,6 +688,7 @@ function frame(now) {
   last = now;
   if (respawnAt && now >= respawnAt) {
     respawnAt = 0;
+    buff=null;
     hp = profile.maxHp;
     world.place(player.root, START.x, START.z);
     playerGround = player.root.position.y;
@@ -651,7 +698,7 @@ function frame(now) {
   }
   if (!respawnAt && !mobilePortrait()) {
     autoHunt(now);
-    if (!$('#inventory').open && !$('#quest-dialog').open) walk(dt,now);
+    if (!panelOpen()) walk(dt,now);
   }
   settlePlayer(dt);
   if (now >= layoutTimer) {
@@ -672,26 +719,17 @@ function frame(now) {
   const lift=now<dodgeUntil ? .18*Math.sin(Math.PI*(dodgeUntil-now)/290) : 0;
   player.motion.update(dt,velocity.length(),lift);
   mp = Math.min(profile.maxMp, mp + dt * 1.35);
-  summonFrame(dt, now);
+  if(buff&&now>=buff.until)buff=null;
+  if(buff?.heal)hp=Math.min(profile.maxHp,hp+3*dt);
   if (target && (!target.root || target.defeated)) select(null);
   if (target) {
     targetMarker.position.copy(target.root.position);
     targetMarker.position.y += 0.12;
   }
-  for (let i = effects.length - 1; i >= 0; i--) {
-    const effect = effects[i];
-    const remaining = (effect.ends - now) / 480;
-    if (remaining > 0) {
-      effect.mesh.scale.setScalar(1 + (1 - remaining) * 2);
-      effect.mesh.material.opacity = remaining;
-    } else {
-      scene.remove(effect.mesh);
-      effect.mesh.geometry.dispose();
-      effect.mesh.material.dispose();
-      effects.splice(i, 1);
-    }
-  }
-  const p = player.root.position;
+  const p=player.root.position;
+  effects.update(dt,p,Boolean(buff),now);
+  const boss=world.actors.some(enemy=>enemy.boss&&enemy.root&&!enemy.defeated&&distance(enemy.root.position,p)<22);
+  sound.setRegion(boss?'lord':distance(p,START)<45?'bastion':'plains');
   updateCamera(dt);
   checkExploration(p);
   trail.update(world,p,now,()=>{if(routeToGuide) finishConversation();});
@@ -710,10 +748,12 @@ export async function enterVillage(selected, model, progress, saved=null) {
   hp = saved?.hp>0 ? Math.min(saved.hp,profile.maxHp) : profile.maxHp;
   mp = saved?.mp==null ? profile.maxMp : Math.min(saved.mp,profile.maxMp);
   xp=saved?.xp ?? 0;
+  training=skillState(saved?.skills,levelFor(xp));
   gold=saved?.gold ?? 0;
   playerId=saved?.id ?? globalThis.crypto?.randomUUID?.() ?? Date.now().toString(36)+'-'+Math.random().toString(36).slice(2);
   if (saved?.position) yaw=saved.position.yaw;
   scene = new THREE.Scene();
+  effects=combatEffects(scene,profile.job.color);
   scene.background = new THREE.Color(0xa5b7ae);
   scene.fog = new THREE.FogExp2(scene.background, 0.009);
   world = new World(scene);
@@ -755,13 +795,7 @@ export async function enterVillage(selected, model, progress, saved=null) {
       throw new Error('Starting terrain unavailable');
     }
     playerGround = player.root.position.y;
-    for (let i = 0; i < slots.length; i++) {
-      const skill = skills[i];
-      slots[i].querySelector('.icon').textContent = skill.icon;
-      slots[i].querySelector('small').textContent = skill.name;
-      slots[i].setAttribute('aria-label', (i + 1) + '번 ' + skill.name);
-      slots[i].title = skill.name + ' · 재사용 ' + skill.cooldown + '초';
-    }
+    updateSkillSlots();
     $('#heroName').textContent = profile.name;
     progressHud();
     $('#quest-speaker').textContent=GUIDE_NAME;

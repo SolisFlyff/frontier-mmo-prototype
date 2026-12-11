@@ -6,11 +6,11 @@
   <link rel="manifest" href="./manifest.json">
   <link rel="icon" href="data:,">
   <title>Frontier — 황혼 평원</title>
-  <link rel="stylesheet" href="./village.css?v=story1">
+  <link rel="stylesheet" href="./village.css?v=skills1">
   <script type="importmap">{"imports":{"three":"./vendor/three.module.js"}}</script>
   <script type="module">
     const guest = document.getElementById('guest');
-    import('./character-creation.js?v=story1').then(() => { guest.disabled = false; }).catch(error => {
+    import('./character-creation.js?v=skills1').then(() => { guest.disabled = false; }).catch(error => {
       console.error(error);
       document.getElementById('title-status').textContent = '게임 모듈을 불러오지 못했습니다. 다시 시도해 주세요.';
       guest.disabled = false;
@@ -81,6 +81,23 @@
         <button id="inventory-open" type="button">가방 / 장비 (I)</button>
         <button id="help" type="button">조작 안내</button>
       </aside>
+      <div class="utility">
+        <button id="skills-open" type="button">스킬 (K)</button>
+        <button id="audio-open" type="button">사운드</button>
+        <span id="buff-status" hidden role="status"></span>
+      </div>
+      <dialog id="skill-book" aria-labelledby="skill-book-title">
+        <form method="dialog" class="inventory-heading"><h2 id="skill-book-title">전투 기술</h2><button>닫기</button></form>
+        <p id="skill-points"></p>
+        <div id="skill-list"></div>
+      </dialog>
+      <dialog id="audio-settings" aria-labelledby="audio-title">
+        <form method="dialog" class="inventory-heading"><h2 id="audio-title">사운드 설정</h2><button>닫기</button></form>
+        <label>BGM 볼륨 <input id="audio-music" type="range" min="0" max="1" step=".01"></label>
+        <label><input id="mute-music" type="checkbox"> BGM 음소거</label>
+        <label>효과음 볼륨 <input id="audio-sfx" type="range" min="0" max="1" step=".01"></label>
+        <label><input id="mute-sfx" type="checkbox"> 효과음 음소거</label>
+      </dialog>
       <dialog id="inventory" aria-labelledby="inventory-title">
         <form method="dialog" class="inventory-heading">
           <h2 id="inventory-title">장비 및 인벤토리</h2>

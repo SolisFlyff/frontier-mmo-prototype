@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { loadModel, rig } from './village-world.js?v=story1';
-import { rewardItem } from './frontier-quests.js?v=story1';
+import { loadModel, rig } from './village-world.js?v=skills1';
+import { rewardItem } from './frontier-quests.js?v=skills1';
 
 const directory = 'public/quality/equipment/';
 
