@@ -1,22 +1,26 @@
-import { rig, loadModel } from './village-world.js?v=hunt3';
+import { rig, loadModel } from './village-world.js?v=coast4';
 import * as T from 'three';
 import {backendBase, sessionCredential} from './backend-client.js?v=multi1';
 
-export function capital(playerId, complete, onRank, prepare, model) {
+export function capital(playerId, complete, onRank, prepare, player, guide) {
   const map=document.querySelector('#field-dialog');
-  const dialog=document.createElement('dialog');
+  const dialog=document.createElement('section');
   dialog.id='crown-city';
+  dialog.hidden=true;
   document.body.append(dialog);
   dialog.innerHTML=`<style>
   #crown-city{width:100vw;height:100dvh;max-width:none;max-height:none;border:0;padding:0;background:#193446;color:#fff5cf;font:14px system-ui;overflow:hidden}
-  #crown-city[open]{display:flex} #crown-city canvas{width:63%;height:100%;touch-action:none}
+  #crown-city{position:fixed;inset:0;z-index:100;display:none}#crown-city:not([hidden]){display:block}
+  #crown-city aside{position:absolute;right:0;top:58px;bottom:0;width:min(330px,42vw);z-index:3}
+  #crown-city .district{position:absolute;right:10px;top:6px;z-index:4}
+  #crown-city canvas{width:100%;height:100%;touch-action:none}
   #crown-city aside{flex:1;overflow:auto;padding:12px;background:linear-gradient(#173447,#091920);border-left:2px solid #d6b97b}
   #crown-city button,#crown-city input,#crown-enter{font:inherit;min-height:42px;margin:2px;border:1px solid #b59c62;border-radius:6px;background:#214457;color:#ffedc5;padding:6px 10px;max-width:95%}
   #crown-city button.active,#crown-enter{background:#814737;color:white} #crown-city p{line-height:1.5;margin:7px 0}#crown-city nav{display:flex;flex-wrap:wrap}#crown-city strong{color:#ffd586}#crown-city header{position:absolute;top:10px;left:12px;background:#102437dd;border-radius:8px;padding:6px 12px}
-  </style><header>케테르 왕성 · 광장을 터치해 이동</header><aside><button id="back-field">필드 복귀</button><button id="refresh-city">새로고침</button><p id="reserve"></p><strong></strong><nav></nav><section></section><p role="status"></p></aside>`;
+  </style><header>케테르 왕성 · 광장을 터치해 이동</header><button class="district">왕성 시설</button><aside hidden><button id="back-field">귀환 포탈 · 평원</button><button id="refresh-city">새로고침</button><p id="reserve"></p><strong></strong><nav></nav><section></section><p role="status"></p></aside>`;
   const find=s=>dialog.querySelector(s);
   const entry=document.createElement('button');
-  entry.id='crown-enter';entry.textContent='수도 · 케테르 왕성';
+  entry.id='crown-enter';entry.textContent='케테르 왕성 포탈까지 이동';
   map.prepend(entry);
   let hero, busy=false, district='', scene;
   const places={
@@ -42,7 +46,7 @@ export function capital(playerId, complete, onRank, prepare, model) {
     }catch(error){status.textContent=error.message+' · 새로고침으로 저장 상태 확인'}
     finally{busy=false}
   }
-  function visit(id){district=id;scene.move(...places[id].slice(1));render()}
+  function visit(id){find('aside').hidden=false;district=id;scene.move(...places[id].slice(1));render()}
   function render(){
     const nav=find('nav'), area=find('section');nav.replaceChildren();area.replaceChildren();
     for(const [id,[name]] of Object.entries(places))button(nav,name,()=>visit(id)).classList.toggle('active',district===id);
@@ -77,18 +81,20 @@ export function capital(playerId, complete, onRank, prepare, model) {
       }
     }
   }
-  entry.onclick=()=>{
-    prepare();map.close();dialog.showModal();
-    scene ??= buildCity(dialog,places,visit,model);
-    scene.start(); visit('gate');request();
-  };
-  find('#back-field').onclick=()=>dialog.close();find('#refresh-city').onclick=()=>request();
-  dialog.onclose=()=>scene?.stop();
+  entry.onclick=()=>{map.close();guide()};
+  find('.district').onclick=()=>{find('aside').hidden=!find('aside').hidden};
+  find('#back-field').onclick=()=>{dialog.hidden=true;scene.stop();};
+  find('#refresh-city').onclick=()=>request();
   dialog.addEventListener('keydown',event=>event.stopPropagation());
   if(complete())request();
+  return ()=>{
+    prepare();dialog.hidden=false;find('aside').hidden=true;
+    scene ??= buildCity(dialog,places,visit,player);
+    district='gate';scene.start();scene.move(...places.gate.slice(1));render();request();
+  };
 }
 
-function buildCity(dialog,places,visit,model){
+function buildCity(dialog,places,visit,player){
   const renderer=new T.WebGLRenderer({antialias:true});
   const canvas=renderer.domElement;
   dialog.prepend(canvas);
@@ -120,7 +126,7 @@ function buildCity(dialog,places,visit,model){
     label.textContent=text;
     label.hidden=true;
     label.style.cssText='position:absolute;transform:translate(-50%,-50%);min-height:28px;padding:3px 7px;font-size:12px';
-    label.onclick=click;
+    label.onclick=click;label.style.zIndex=2;
     dialog.append(label);
     labels.push({label,pos:new T.Vector3(x,y,-z)});
   }
@@ -141,8 +147,9 @@ function buildCity(dialog,places,visit,model){
     person(guard,1.9,1540,112,4300);
     person(beast,4.3,1082,156,4505);
     labelAt('봉인된 바르칸',1082,161,4505,()=>visit('keep'));
-    hero=person(model,1.85,0,0,0);
-    hero.root.position.copy(target);
+    hero=player;actors.push(hero);
+    if(!dialog.hidden)scene.add(hero.root);
+    if(!dialog.hidden)hero.root.position.copy(target);
     loaded=true;
     header.textContent='케테르 · 터치 이동 / 드래그 회전';
   }
@@ -160,10 +167,12 @@ function buildCity(dialog,places,visit,model){
   };
   function draw(time){
     const w=canvas.clientWidth,h=canvas.clientHeight;
-    if(!loaded||!w||!h)return;
+    if(!loaded||!w||!h||dialog.hidden)return;
     if(canvas.width!==w || canvas.height!==h){renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix()}
     const dt=Math.min(.06,(time-last)/1000);last=time;
-    const p=hero.root.position,dist=p.distanceTo(target);
+    const p=hero.root.position;
+    if(Math.hypot(p.x-1469,p.z+4499)<1.65){dialog.querySelector('#back-field').click();return}
+    const dist=p.distanceTo(target);
     if(dist>.05){hero.root.lookAt(target.x,p.y,target.z);p.lerp(target,Math.min(1,dt*6/dist))}
     else hero.root.rotation.y=heading+Math.PI;
     hero.motion.play(dist>.05?'run':'idle');
@@ -178,9 +187,14 @@ function buildCity(dialog,places,visit,model){
       label.style.left=(1+screen.x)*w/2+'px';label.style.top=(1-screen.y)*h/2+'px';
     }
   }
-  let pending;
+  let pending,origin,home,rotation;
+  const portal=new T.Mesh(new T.TorusGeometry(1.7,.14,12,48),new T.MeshBasicMaterial({color:0x72ffff}));
+  portal.position.set(1469,113.6,-4499);scene.add(portal);
+  labelAt('황혼 평원 귀환',1469,116,4499,()=>dialog.querySelector('#back-field').click());
   return {move,start(){
+    home=player.root.parent;origin=player.root.position.clone();rotation=player.root.quaternion.clone();
+    if(loaded)scene.add(player.root);
     pending ??=load().catch(error=>{header.textContent='케테르 로딩 실패 · 다시 입장하세요';console.error(error);pending=null});
     renderer.setAnimationLoop(draw);
-  },stop(){renderer.setAnimationLoop(null)}};
+  },stop(){renderer.setAnimationLoop(null);home.add(player.root);player.root.position.copy(origin);player.root.quaternion.copy(rotation);drag=null;last=0}};
 }

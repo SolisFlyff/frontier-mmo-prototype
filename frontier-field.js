@@ -2,14 +2,16 @@ import { rewardItem, watcherGoal } from './frontier-quests.js?v=plains3';
 import { toggleHudDialog } from './hud-dialogs.js?v=accounts1';
 
 export const destinations = [
+  {id:'shore',name:'동쪽 해안',detail:'Lv. 3–7 · 해변 야영지',x:3910,z:-558},
+  {id:'south',name:'남부 갯벌',detail:'Lv. 5–8 · 남쪽 모래톱',x:3940,z:-792},
   {id:'wolves',name:'동쪽 초소',detail:'황혼 늑대',x:3719,z:-554},
   {id:'boars',name:'보급로',detail:'붉은갈기 멧돼지',x:3734,z:-582},
   {id:'ruins',name:'무너진 성소',detail:'성소 감시병 · 평원 군주',x:3768.66,z:-557.76},
-  {"id":"highland-map-0","name":"갈대 여울","detail":"Lv. 1–10","x":3662,"z":-635},
-  {"id":"highland-map-1","name":"붉은 구릉","detail":"Lv. 11–20","x":3702,"z":-635},
-  {"id":"highland-map-2","name":"잿빛 채석장","detail":"Lv. 21–30","x":3742,"z":-635},
-  {"id":"highland-map-3","name":"서리 능선","detail":"Lv. 31–40","x":3782,"z":-635},
-  {"id":"highland-map-4","name":"황혼 봉우리","detail":"Lv. 41–50","x":3822,"z":-635},
+  {"id":"highland-map-0","name":"갈대 여울","detail":"Lv. 1–10","x":3664,"z":-629},
+  {"id":"highland-map-1","name":"붉은 구릉","detail":"Lv. 11–20","x":3742,"z":-629},
+  {"id":"highland-map-2","name":"잿빛 채석장","detail":"Lv. 21–30","x":3820,"z":-629},
+  {"id":"highland-map-3","name":"서리 능선","detail":"Lv. 31–40","x":3900,"z":-629},
+  {"id":"highland-map-4","name":"황혼 봉우리","detail":"Lv. 41–50","x":3980,"z":-629},
 ];
 const services = {rima:'장비 상점',nere:'회복약 상점',aran:'정찰 의뢰',sena:'초소 보급 상점'};
 export const serviceFor = npc => services[npc?.id];
@@ -77,7 +79,7 @@ export function fieldPanel({read, go, exchange, contractAction}) {
       const c=state.contract;
       row('성소의 감시병', '감시병 '+c.kills+'/'+watcherGoal+' · 보상 24 골드, 회복약 1개',
         c.phase==='ready'?'보상 받기':c.phase==='active'?'사냥터 안내':'의뢰 수락',()=>{
-          if (c.phase==='active') return guide(destinations[2]);
+          if (c.phase==='active') return guide(destinations.find(p=>p.id==='ruins'));
           status.textContent=contractAction(npc); render();
         });
     } else {

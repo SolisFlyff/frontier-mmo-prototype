@@ -11,6 +11,7 @@ const {staticWeb}=require('../server/frontier-static.cjs');
 const root=path.resolve(__dirname,'..');
 async function browserScenario() {
   const $ = selector => document.querySelector(selector);
+  addEventListener('error',e=>fetch('/__stage',{method:'POST',body:String(e.message)+' '+e.lineno}),{once:true});
   const note = message => fetch('/__stage', {method:'POST', body:message});
   function check(condition, label) {
     if (!condition) throw Error(label);
@@ -18,7 +19,7 @@ async function browserScenario() {
   async function until(test, label, timeout=50000) {
     const deadline=performance.now()+timeout;
     while (!test()) {
-      if (performance.now()>deadline) throw Error(label);
+      if (performance.now()>deadline) throw Error(label+' '+$('#quest-distance')?.textContent+' '+$('#crown-city header')?.textContent);
       await new Promise(resolve=>setTimeout(resolve,200));
     }
   }
@@ -34,21 +35,26 @@ async function browserScenario() {
     if(!visitedCity){
       $('#field-map').click();
       $('#crown-enter').click();
-      check($('#crown-city').open && $('#crown-city canvas') && document.querySelectorAll('#crown-city nav button').length===6,'capital entry');
+      await note('walking to portal');
+      const monitor=setInterval(()=>note('gate '+$('#quest-distance').textContent+' '+$('#auto-move-status').hidden),7000);
+      check($('#crown-city').hidden,'map bypassed portal');
+      await until(()=>!$('#crown-city').hidden,'walking to Keter portal',90000);
+      clearInterval(monitor);await note('portal reached');
+      check($('#crown-city').tagName==='SECTION' && $('#crown-city canvas') && document.querySelectorAll('#crown-city nav button').length===6,'capital entry');
       await until(()=>$('#crown-city canvas')?.dataset.ready==='true','Keter render',90000);
       $('#crown-city nav button:last-child').click();
       await note('Keter map loaded, six destinations and palace selected');
-      $('#back-field').click();
+      $('#back-field').click();check($('#crown-city').hidden,'return portal');
       visitedCity=true;
     }
     $('#field-map').click();
     choice(name,'길 안내');
   }
   try {
-    const {World,loadModel}=await import('./village-world.js?v=plains3');
+    const {World,loadModel}=await import('./village-world.js?v=coast4');
     const {loadEquipment}=await import('./village-equipment.js?v=plains3');
     const {buildProfile,races,classes}=await import('./village-roster.js?v=accounts1');
-    const {enterVillage}=await import('./village-game.js?v=plains3');
+    const {enterVillage}=await import('./village-game.js?v=coast4');
     const {localPlayer}=await import('./saveManager.js?v=hunt3');
     let field;
     const layout=World.prototype.updateActors;
@@ -86,13 +92,17 @@ async function browserScenario() {
       for(const name of expected[job]) check(parts.some(p=>p.name===name),'job '+job+' missing '+name);
       if(job===2)check(parts.find(p=>p.name==='small-bow').bone===126,'left hand socket');
     }
-    const {QuestTrail}=await import('./village-navigation.js?v=plains3');
-    const {destinations}=await import('./frontier-field.js?v=plains3');
+    const {QuestTrail}=await import('./village-navigation.js?v=coast4');
+    const {destinations}=await import('./frontier-field.js?v=coast4');
     const {Scene,Vector3}=await import('three');
     const probe=new QuestTrail(new Scene());
+    function plan(...args){
+      let slices=0;
+      do{probe.update(...args);check(++slices<5000,'planner did not finish')}while(probe.search);
+    }
     const start=new Vector3(3664.405,field.ground(3664.405,-557.2542),-557.2542);
     for (const goal of [...destinations,field.records.find(r=>r.id==='sena')]) {
-      probe.start(goal);probe.update(field,start,1,()=>{},4,true);
+      probe.start(goal);plan(field,start,1,()=>{},4,true);
       check(probe.points.length>1,'no walkable route from village to '+goal.id);
     }
     // Start within conversation range, but behind a wall. The only opening
@@ -103,21 +113,29 @@ async function browserScenario() {
     const origin=new Vector3(-1.5,0,0), gateGoal=new Vector3(1.5,0,0);
     const premature=()=>{throw Error('arrival through wall')};
     probe.start(gateGoal);
-    probe.update(courtyard,origin,1,premature,4,true);
-    probe.update(courtyard,origin,501,premature,4,true);
+    plan(courtyard,origin,1,premature,4,true);
+    plan(courtyard,origin,501,premature,4,true);
     check(probe.points.some(p=>p.z>=3.88 && p.z<=4.12),'missed narrow gate');
     check(probe.points.at(-1).x>.48,'stopped on wrong side of gate');
     probe.start(gateGoal);
-    probe.update({obstacles:[],ground:(x,z)=>Math.abs(x)<.3 && z<3 ? 1 : terrain(x,z)},origin,1,premature,1,true);
+    plan({obstacles:[],ground:(x,z)=>Math.abs(x)<.3 && z<3 ? 1 : terrain(x,z)},origin,1,premature,1,true);
     check(probe.points.some(p=>p.z>=3),'cut across raised terrain');
     await note('wall, narrow gate retry and terrain detour verified');
+    const missed=[],began=performance.now();
     for(const mob of field.records.filter(m=>m.id?.startsWith('highlands-'))){
       check(field.ground(mob.x,mob.z)<92,'mountain spawn '+mob.id);
       if(!mob.id.endsWith('-0'))continue;
-      probe.start(mob);probe.update(field,start,1,()=>{},5,true);
-      check(probe.points.length>1,'unreachable '+mob.id);
+      probe.start(mob);plan(field,start,1,()=>{},5,true);
+      if(!probe.points.length)missed.push(mob.level);
     }
-    await note('flat spawns and 50 hunting routes verified');
+    check(!missed.length,'unreachable '+missed.join(','));
+    await note('flat spawns and 50 hunting routes verified in '+Math.round(performance.now()-began)+'ms');
+    probe.start(new Vector3(30,0,0));
+    const blocked={obstacles:[],ground:terrain};
+    for(let k=0;k<3;k++)plan(blocked,origin,1+500*k,premature,1,true);
+    check(probe.failed && !probe.search,'no terminal failure');
+    probe.update(blocked,origin,8000,premature,1,true);
+    check(!probe.search && probe.failed,'restarted blocked search');
     probe.stop();
     const left=$('#joy').getBoundingClientRect(), right=$('#skills').getBoundingClientRect();
     check(left.width>=60 && right.left>left.right,'landscape control overlap');

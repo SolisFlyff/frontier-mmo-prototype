@@ -192,8 +192,8 @@ export class World {
       loadModel('public/quality/actors/Monster_1008522.glb'),
       loadModel('public/quality/actors/Monster_1008523.glb'),
       resource('public/village/people.json?v=hunt3', 'json'),
-      resource('public/village/monsters.json?v=plains2', 'json'),
-      this.loadTile(),
+      resource('public/village/monsters.json?v=coast1', 'json'),
+      this.loadTile(true),
     ]);
     this.characters = [npcA, npcB];
     this.monsters = [monsterA, monsterB, monsterC];
@@ -201,7 +201,8 @@ export class World {
     this.batches = this.monsters.map(model => makeDistantBatch(model, Math.max(1,monsters.length)));
     for (const batch of this.batches.flat()) this.scene.add(batch);
     progress('마을 건물과 배치물을 불러오는 중');
-    await this.loadProps();
+    this.fieldStarted=true;
+    await Promise.all([this.loadProps(),this.loadProps(true)]);
   }
 
   async loadProps(field = false) {
@@ -332,7 +333,7 @@ export class World {
     }
     for (const record of this.records) {
       if (!record.hostile || record.defeated || visible.has(record)) continue;
-      if (Math.hypot(record.x-position.x, record.z-position.z) > 220) continue;
+      if (Math.hypot(record.x-position.x, record.z-position.z) > 145) continue;
       const y = this.ground(record.x,record.z);
       if (y === undefined) continue;
       record.previewPosition ??= new THREE.Vector3();
@@ -347,6 +348,7 @@ export class World {
         mesh.userData.spawns.push(record);
       }
     }
+    this.distant.sort((a,b)=>(a.x-position.x)**2+(a.z-position.z)**2-(b.x-position.x)**2-(b.z-position.z)**2);
     for (const group of this.batches) for (const mesh of group) {
       mesh.visible = mesh.count > 0;
       if (!mesh.visible) continue;

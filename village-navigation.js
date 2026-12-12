@@ -9,7 +9,7 @@ export function updateNameplates(world, camera, layer, phase, contractPhase) {
   const active = new Set();
   const occupied=[];
   const halfX=46/Math.max(1,layer.clientWidth),halfY=16/Math.max(1,layer.clientHeight);
-  for (const actor of [...world.actors,...world.distant]) {
+  for (const actor of [...world.actors,...world.distant.slice(0,36)]) {
     if (actor.defeated) continue;
     active.add(actor);
     let plate = plates.get(actor);
@@ -93,46 +93,91 @@ function arrowSamples(points) {
 
 const neighbors = [[1,0],[-1,0],[0,1],[0,-1],[1,1],[-1,1],[1,-1],[-1,-1]];
 
-function route(world, start, goal, radius, grid) {
-  const obstacles=world.obstacles.filter(box=>!inside(box,start.x,world.ground(start.x,start.z),start.z));
+function* route(world, start, goal, radius, grid) {
+  // A cell only needs props within one diagonal step, including clearance.
+  const props=new Map(),floor=world.ground(start.x,start.z);
+  for(const box of world.obstacles){
+    if(inside(box,start.x,floor,start.z))continue;
+    for(let i=Math.floor((box.min.x-3)/16);i<=Math.floor((box.max.x+3)/16);i++)
+      for(let j=Math.floor((box.min.z-3)/16);j<=Math.floor((box.max.z+3)/16);j++){
+        const key=i*4096+j;
+        if(!props.has(key))props.set(key,[]);
+        props.get(key).push(box);
+      }
+  }
+  const empty=[];
   // Prefer the open lanes between camps. Only enter the destination pack
   // on final approach, and allow a player already in danger to leave.
   const threats=(world.records||[]).filter(m=>m.hostile&&!m.practice&&!m.defeated);
   const camp=threats.some(t=>Math.hypot(goal.x-t.x,goal.z-t.z)<(t.boss?12:8)+radius);
+  const buckets=new Map();
+  for(const m of threats){
+    for(let i=Math.floor((m.x-15)/24);i<=Math.floor((m.x+15)/24);i++)
+      for(let j=Math.floor((m.z-15)/24);j<=Math.floor((m.z+15)/24);j++){
+        const key=i*4096+j;
+        if(!buckets.has(key))buckets.set(key,[]);
+        buckets.get(key).push(m);
+      }
+  }
   function danger(x,z){
     let risk=0;
     const remaining=Math.hypot(x-goal.x,z-goal.z);
-    for(const m of threats){
+    for(const m of buckets.get(Math.floor(x/24)*4096+Math.floor(z/24))||[]){
       const range=m.boss?12:8;
       const d2=(m.x-x)**2+(m.z-z)**2;
       if(d2>(range+2)**2)continue;
       const d=Math.sqrt(d2);
       const final=camp && remaining<range+6;
       const escape=Math.hypot(start.x-m.x,start.z-m.z)<range;
-      if(d<range && !escape && !final)risk+=16;
-      risk+=Math.max(0,range+2-d)*(final ? .08 : escape ? 1 : .25);
+      if(d<range && !escape && !final)risk+=4;
+      risk+=Math.max(0,range+2-d)*(final ? .02 : escape ? 1 : .25);
     }
-    return risk;
+    // Bound the penalty of overlapping packs so a surrounded target
+    // does not exhaust the search before the last approach.
+    return Math.min(3,risk);
   }
   const cells = new Map();
   function cell(i,j) {
     const key=i+','+j;
     if (!cells.has(key)) {
       const x=start.x+i*grid,z=start.z+j*grid,y=world.ground(x,z);
+      const obstacles=props.get(Math.floor(x/16)*4096+Math.floor(z/16))||empty;
       const blocked=!Number.isFinite(y)||obstacles.some(box=>inside(box,x,y,z));
-      cells.set(key,{i,j,x,y,z,blocked,risk:blocked?Infinity:danger(x,z),cost:Infinity,closed:false});
+      cells.set(key,{i,j,x,y,z,obstacles,blocked,risk:blocked?Infinity:danger(x,z),cost:Infinity,closed:false});
     }
     return cells.get(key);
   }
   const first=cell(0,0);
   first.cost=0;
   const distance=node=>Math.hypot(node.x-goal.x,node.z-goal.z);
-  const open=[first];
-  for(let visited=0;open.length && visited<9000;visited++){
-    let best=0;
-    for(let i=1;i<open.length;i++) if(open[i].cost+1.4*distance(open[i])<open[best].cost+1.4*distance(open[best])) best=i;
-    const current=open.splice(best,1)[0];
-    if(current.closed) continue;
+  // Binary heap with lazy deletion of superseded path costs.
+  const open=[];
+  function push(node){
+    const row={node,cost:node.cost,f:node.cost+1.8*distance(node)};
+    let i=open.length;
+    while(i && open[(i-1)>>1].f>row.f){open[i]=open[(i-1)>>1];i=(i-1)>>1}
+    open[i]=row;
+  }
+  function pop(){
+    const top=open[0],last=open.pop();
+    if(open.length){
+      let i=0;
+      while(i*2+1<open.length){
+        let j=i*2+1;
+        if(open[j+1]?.f<open[j].f)j++;
+        if(open[j].f>=last.f)break;
+        open[i]=open[j];i=j;
+      }
+      open[i]=last;
+    }
+    return top;
+  }
+  push(first);
+  let deadline=performance.now()+2;
+  for(let visited=0;open.length && visited<18000;visited++){
+    if(visited%4===0 && performance.now()>=deadline){yield;deadline=performance.now()+2}
+    const {node:current,cost:queued}=pop();
+    if(current.closed||current.cost!==queued)continue;
     current.closed=true;
     if(current!==first && distance(current)<=radius && approach(world,current,goal)) {
       const points=[];
@@ -144,9 +189,8 @@ function route(world, start, goal, radius, grid) {
       if(next.closed || next.blocked || Math.abs(next.y-current.y)>1.25) continue;
       if(dx&&dz&&(cell(current.i+dx,current.j).blocked || cell(current.i,current.j+dz).blocked)) continue;
       const cost=current.cost+grid*Math.hypot(dx,dz)*(1+next.risk);
-      if(cost>=next.cost || !clear(world,obstacles,current,next)) continue;
-      if(next.cost===Infinity)open.push(next);
-      next.cost=cost;
+      if(cost>=next.cost || !clear(world,current.obstacles,current,next)) continue;
+      next.cost=cost;push(next);
       next.parent=current;
 
     }
@@ -182,6 +226,7 @@ export class QuestTrail {
   }
 
   start(target, retry=0) {
+    this.search=null;this.failed=false;this.group.visible=false;
     this.retry=retry;
     this.checkAt=0;
     this.target=target;
@@ -191,7 +236,7 @@ export class QuestTrail {
   }
 
   stop() {
-    this.target=null;
+    this.search=null;this.failed=false;this.target=null;
     this.points=[];
     this.group.visible=false;
     this.distance.textContent='';
@@ -209,7 +254,8 @@ export class QuestTrail {
   }
 
   update(world, player, now, arrive, radius=2.35, driving=false) {
-    if (!this.target) return;
+    if (!this.target || this.failed) return;
+    if(this.search && this.anchor.distanceTo(player)>1){this.search=null;this.due=0}
     const target=this.target.root?.position ?? this.target;
     const meters=Math.hypot(target.x-player.x,target.z-player.z);
     this.distance.textContent=Math.ceil(meters)+' m'+(this.due && !this.group.visible ? ' · 경로를 찾는 중' : '');
@@ -231,14 +277,22 @@ export class QuestTrail {
       }
       return;
     }
-    if(now<this.due || (!driving && this.group.visible && this.anchor.distanceTo(player)<.9 &&
-      this.destination.distanceToSquared(new THREE.Vector3(target.x,0,target.z))<1)) return;
+    if(!this.search && (now<this.due || (!driving && this.group.visible && this.anchor.distanceTo(player)<.9 &&
+      this.destination.distanceToSquared(new THREE.Vector3(target.x,0,target.z))<1))) return;
+    if(!this.search){
+      this.anchor.copy(player);
+      this.destination=new THREE.Vector3(target.x,0,target.z);
+      this.search=route(world,this.anchor,this.destination,radius,[1.6,.8,.45][this.retry]);
+    }
+    const result=this.search.next();
+    if(!result.done)return;
+    this.search=null;
+    const points=result.value;
     this.due=now+450;
-    this.anchor.copy(player);
-    this.destination=new THREE.Vector3(target.x,0,target.z);
-    const grid=[1.6,.8,.45][this.retry];
-    const points=route(world,player,target,radius,grid);
-    if(!points.length)this.retry=Math.min(2,this.retry+1);
+    if(!points.length){
+      if(this.retry>=2){this.failed=true;this.distance.textContent='경로 없음';return}
+      this.retry++;
+    }
     this.points=points;
     this.cursor=1;
     this.group.visible=points.length>1;

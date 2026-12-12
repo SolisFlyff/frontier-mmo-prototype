@@ -8,11 +8,11 @@ import { makePipeline } from './village-render.js?v=accounts1';
 import { combatEffects } from './combatEffects.js?v=accounts1';
 import { sound } from './soundManager.js?v=hunt2';
 import { description, power, skillState } from './frontier-skills.js?v=accounts1';
-import { capital } from './crown-city.js';
+import { capital } from './crown-city.js?v=coast4';
 import * as THREE from 'three';
-import { fieldPanel, serviceFor, countWatcher, quote, fieldDrop } from './frontier-field.js?v=plains3';
-import { QuestTrail, updateNameplates, approach, stride, stepLimit } from './village-navigation.js?v=plains3';
-import { World, START } from './village-world.js?v=plains3';
+import { fieldPanel, serviceFor, countWatcher, quote, fieldDrop } from './frontier-field.js?v=coast4';
+import { QuestTrail, updateNameplates, approach, stride, stepLimit } from './village-navigation.js?v=coast4';
+import { World, START } from './village-world.js?v=coast4';
 import { attachEquipment, loadEquipment, showInventory } from './village-equipment.js?v=plains3';
 
 import { BASTION, chapters, GUIDE_NAME, questState, rewardItem, SANCTUARY, TITLE } from './frontier-quests.js?v=plains3';
@@ -63,10 +63,12 @@ const upAxis = new THREE.Vector3(0,1,0);
 let auto = false, attackUntil = 0, basicUntil = 0;
 let dodgeUntil = 0, dodgeReady = 0, xp = 0, gold = 0;
 let multiplayer, networkAction=0, networkMotion='idle';
-let crownRank=0;
+let crownRank=0,enterCity,gateRing,gatePrompt;
+const gate={id:'keter-gate',name:'케테르 왕성 포탈',x:3705,z:-542};
+const inCity=()=>document.getElementById('crown-city')?.hidden===false;
 let playerId, items, saveEnabled = false, nextSaveAt = 0;
 function saveProgress(replace=false) {
-  if(!saveEnabled || !player || !profile) return;
+  if(inCity() || !saveEnabled || !player || !profile) return;
   const {x,y,z}=player.root.position;
   const written=writePlayer({id:playerId,name:profile.name,race:profile.race.id,job:profile.job.id,
     position:{x,y,z,yaw},hp,mp,xp,gold,quest,items,skills:training,growth},replace);
@@ -77,11 +79,12 @@ function progressHud() {
   $('#heroXP').textContent=gold+' 골드';
   $('#heroLevel').textContent='Lv. '+levelFor(xp);
   const level=levelFor(xp),base=50*(level-1)**2,next=50*level**2;
+  // Keep legacy save units for the server and existing characters.
   const ratio=100*(xp-base)/(next-base);
   const gauge=$('#exp-meter');
   gauge.style.setProperty('--xp',ratio+'%');
   gauge.setAttribute('aria-valuenow',ratio.toFixed(1));
-  $('#exp-label').textContent='Lv. '+level+' · 경험치 '+(xp-base)+' / '+(next-base)+' · '+ratio.toFixed(1)+'%';
+  $('#exp-label').textContent='Lv. '+level+' · 경험치 '+3*(xp-base)+' / '+3*(next-base)+' · '+ratio.toFixed(1)+'%';
 }
 function levelUp(){
   sound.play('level');
@@ -482,7 +485,7 @@ function bindInputs() {
   }
   addEventListener('keydown', e => {
     const key = e.key.toLowerCase();
-    if (mobilePortrait() || e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement || e.target instanceof HTMLSelectElement) return;
+    if (inCity() || mobilePortrait() || e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement || e.target instanceof HTMLSelectElement) return;
     const menu={m:'field-map',i:'inventory-open',c:'stats-open',k:'skills-open',g:'guild-open'}[key];
     if(menu&&!e.repeat){e.preventDefault();$('#'+menu).click();return;}
     if(panelOpen())return;
@@ -810,7 +813,8 @@ function claimChapter() {
   quest=questState({chapter:quest.chapter+1,phase:'available',contract:quest.contract});
   if(quest.phase==='complete')setTimeout(()=>say('지도에서 케테르 왕성으로 이동해 경비대장에게 보고하세요'),2200);
   const before=levelFor(xp);
-  xp+=Math.round(chapter.xp*battleStats.guildXp);
+  const earned=Math.max(1,Math.round(chapter.xp*battleStats.guildXp/3));
+    xp+=earned;
   if(growth.guild)growth.guild.xp+=16;
   sound.play('quest');
   if(levelFor(xp)>before)levelUp();
@@ -819,7 +823,7 @@ function claimChapter() {
   progressHud();
   refreshQuest();
   saveProgress();
-  const notice=chapter.title+' 완료 · 경험치 +'+chapter.xp+(chapter.gold?' · 골드 +'+chapter.gold:'');
+  const notice=chapter.title+' 완료 · 경험치 +'+(earned*3)+(chapter.gold?' · 골드 +'+chapter.gold:'');
   chat?.system(notice);
   say(notice);
   if(chapters[quest.chapter]) startGuide();
@@ -873,7 +877,8 @@ function damage(record, amount, critical=false) {
       const gain=Math.round((record.xp??(5+(record.level||1)*3))*battleStats.guildXp);
       if(growth.guild)growth.guild.xp+=8;
       const before=levelFor(xp);
-      xp+=gain;
+      const earned=Math.max(1,Math.round(gain/3));
+  xp+=earned;
       if(levelFor(xp)>before)levelUp();
       gold+=2+(record.level||1)+(growth.wearing.pet?2:0);
       progressHud();
@@ -884,7 +889,7 @@ function damage(record, amount, critical=false) {
       if(recordObjective(record)) drops.push({...rewardItem(910007,profile.job.id),count:1});
       document.dispatchEvent(new CustomEvent('frontier-loot',{detail:drops}));
       saveProgress();
-      const notice=record.name+' 처치 · 경험치 +'+gain+(growth.wearing.pet?' · 펫이 전리품 2개 회수':' · 전리품 +1');
+      const notice=record.name+' 처치 · 경험치 +'+(earned*3)+(growth.wearing.pet?' · 펫이 전리품 2개 회수':' · 전리품 +1');
       chat?.system(notice);
     }
   } else {
@@ -976,11 +981,14 @@ function updateCamera(dt) {
 
 function driveQuest(position,now){
   if(!autoMove)return;
+  if(trail.failed){stopAutoMove();trail.stop();say('경로를 찾지 못했습니다. 다른 목적지를 선택하세요.');return}
+  if(!trail.target){stopAutoMove();return}
+  if(trail.search||!trail.points.length){routeAim.set(0,0);if(routeWatch)routeWatch.since=now;return}
   trail.direction(position,routeAim);
   if(!routeWatch || distance(position,routeWatch.position)>.65){
     routeWatch={position:position.clone(),since:now,attempt:0};
   }else if(now-routeWatch.since>1250){
-    if(routeWatch.attempt>=2){
+    if(routeWatch.attempt>=2){trail.stop();
       stopAutoMove();
       say('자동 이동 경로가 막혔습니다. 위치를 옮긴 뒤 다시 시도하세요.');
     }else{
@@ -991,7 +999,7 @@ function driveQuest(position,now){
 }
 
 function frame(now) {
-  if(document.getElementById('crown-city')?.open){requestAnimationFrame(frame);return}
+  if(inCity()){requestAnimationFrame(frame);return}
   const elapsed=last?Math.min(.05,(now-last)/1000):0;
   const dt=now<stopUntil?0:elapsed;
   last = now;
@@ -1073,12 +1081,13 @@ function frame(now) {
   checkExploration(p);
   if(!panelOpen()&&!mobilePortrait()&&!respawnAt){
     const chapter=chapters[quest.chapter];
-    const radius=fieldGoal||routeToGuide?4:chapter?.type==='kill'?5:SANCTUARY.radius;
+    const radius=fieldGoal===gate?2.7:fieldGoal||routeToGuide?4:chapter?.type==='kill'?5:SANCTUARY.radius;
     trail.update(world,p,now,()=>{
       const automatic=autoMove;
       stopAutoMove();
       if(fieldGoal){
         const goal=fieldGoal;fieldGoal=null;
+        if(goal===gate){enterCity();return}
         if(goal.guide || serviceFor(goal)) visitField(goal);
         else if(goal.hostile && goal.root && !goal.defeated) select(goal);
         else say(goal.name+' 도착');
@@ -1086,6 +1095,9 @@ function frame(now) {
       else if(automatic&&chapter?.type==='kill') setAuto(true,chapter.target);
     },radius,autoMove);
   }
+  if(inCity()){requestAnimationFrame(frame);return}
+  gatePrompt.hidden=distance(p,gate)>5;
+  gateRing.material.opacity=.74+.22*Math.sin(now*.004);
   const amplitude=Math.max(0,(shakeUntil-now)/190)*.049;
   shakes.copy(impactAxis).multiplyScalar(Math.sin(now*.12)*amplitude);
   shakes.y=Math.cos(now*.153)*amplitude*.56;
@@ -1197,9 +1209,17 @@ export async function enterVillage(selected, model, progress, saved=null) {
     bindInputs();
     saveEnabled=true;
     saveProgress(!saved);
-    capital(playerId,()=>quest.phase==='complete',rank=>{crownRank=rank},()=>{
-      keys.clear();resetStick();setAuto(false);saveProgress();
-    },model);
+    gateRing=marker(0x4bfaff,1.9);
+  gateRing.position.set(gate.x,world.ground(gate.x,gate.z)+.18,gate.z);
+  const arch=new THREE.Mesh(new THREE.TorusGeometry(1.55,.12,12,48),gateRing.material);
+  arch.position.copy(gateRing.position);arch.position.y+=1.45;arch.rotation.y=Math.PI/2;scene.add(arch);
+  gatePrompt=document.createElement('button');gatePrompt.hidden=true;gatePrompt.textContent='케테르 왕성 · 포탈 입장';
+  gatePrompt.style.cssText='position:absolute;bottom:26%;left:50%;transform:translateX(-50%);z-index:8;padding:12px;color:#aaffff;background:#112d40eb;pointer-events:auto';
+  gatePrompt.onclick=()=>{if(distance(player.root.position,gate)<=5)enterCity()};$('#play-screen').append(gatePrompt);
+  enterCity=capital(playerId,()=>quest.phase==='complete',rank=>{crownRank=rank},()=>{
+      keys.clear();resetStick();setAuto(false);stopAutoMove();trail.stop();select(null);
+    velocity.set(0,0);saveProgress();
+  },player,()=>visitField(gate));
     nextSaveAt=performance.now()+5000;
     addEventListener('pagehide',()=>saveProgress());
     document.addEventListener('visibilitychange',()=>{if(document.hidden) saveProgress();});
