@@ -8,6 +8,7 @@ import { makePipeline } from './village-render.js?v=accounts1';
 import { combatEffects } from './combatEffects.js?v=accounts1';
 import { sound } from './soundManager.js?v=hunt2';
 import { description, power, skillState } from './frontier-skills.js?v=accounts1';
+import { capital } from './crown-city.js';
 import * as THREE from 'three';
 import { fieldPanel, serviceFor, countWatcher, quote, fieldDrop } from './frontier-field.js?v=hunt3';
 import { QuestTrail, updateNameplates } from './village-navigation.js?v=hunt3';
@@ -62,6 +63,7 @@ const upAxis = new THREE.Vector3(0,1,0);
 let auto = false, attackUntil = 0, basicUntil = 0;
 let dodgeUntil = 0, dodgeReady = 0, xp = 0, gold = 0;
 let multiplayer, networkAction=0, networkMotion='idle';
+let crownRank=0;
 let playerId, items, saveEnabled = false, nextSaveAt = 0;
 function saveProgress(replace=false) {
   if(!saveEnabled || !player || !profile) return;
@@ -291,7 +293,7 @@ function cast(skill,index,now,quiet=false) {
     if(skill.stagger) enemy.staggerUntil=now+skill.stagger*1000;
     const critical=Math.random()<battleStats.critical+(buff&&!buff.heal?.18:0);
     impact=Math.max(impact,critical?2:1);
-    damage(enemy,Math.round((skill.damage+trainingBonus+gearBonus+(profile.job.id<3?battleStats.physical:battleStats.magic))*(buff&&!buff.heal?1.22:1)*(critical?battleStats.critDamage:1)*battleStats.guildAttack),critical);
+    damage(enemy,Math.round((skill.damage+trainingBonus+gearBonus+crownRank*3+(profile.job.id<3?battleStats.physical:battleStats.magic))*(buff&&!buff.heal?1.22:1)*(critical?battleStats.critDamage:1)*battleStats.guildAttack),critical);
   }
   if (impact) sound.play(impact===2?'critical':'impact',texture);
   if(selected && !selected.defeated) select(selected);
@@ -742,6 +744,7 @@ function claimChapter() {
   const chapter=chapters[quest.chapter];
   if(!chapter || (quest.phase!=='ready' && !(quest.phase==='available'&&chapter.type==='talk'))) return;
   quest=questState({chapter:quest.chapter+1,phase:'available',contract:quest.contract});
+  if(quest.phase==='complete')setTimeout(()=>say('지도에서 아르덴 왕성으로 이동해 경비대장에게 보고하세요'),2200);
   const before=levelFor(xp);
   xp+=Math.round(chapter.xp*battleStats.guildXp);
   if(growth.guild)growth.guild.xp+=16;
@@ -923,6 +926,7 @@ function driveQuest(position,now){
 }
 
 function frame(now) {
+  if(document.getElementById('crown-city')?.open){requestAnimationFrame(frame);return}
   const elapsed=last?Math.min(.05,(now-last)/1000):0;
   const dt=now<stopUntil?0:elapsed;
   last = now;
@@ -1126,6 +1130,9 @@ export async function enterVillage(selected, model, progress, saved=null) {
     bindInputs();
     saveEnabled=true;
     saveProgress(!saved);
+    capital(playerId,()=>quest.phase==='complete',rank=>{crownRank=rank},()=>{
+      keys.clear();resetStick();setAuto(false);saveProgress();
+    });
     nextSaveAt=performance.now()+5000;
     addEventListener('pagehide',()=>saveProgress());
     document.addEventListener('visibilitychange',()=>{if(document.hidden) saveProgress();});

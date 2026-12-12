@@ -97,6 +97,13 @@ function makeServer(store,env=process.env){
       const guest=scheme==='Guest'||legacy;
       const account=guest?key:await store.session(key);
       if(!account)return answer(401,{error:'session'});
+      if(path==='/api/character/crown' && req.method==='POST'){
+        const input=await body(req);
+        const characters=await store.list(account,guest);
+        const character=characters.find(entry=>entry.id===input?.playerId);
+        if(!character)return answer(404,{error:'캐릭터 저장 후 새로고침하세요'});
+        return answer(200,require('./crown.cjs')(account,character,input));
+      }
       if(path==='/api/account/logout'&&req.method==='POST'&&!guest){
         await store.logout(key);
         return answer(204);

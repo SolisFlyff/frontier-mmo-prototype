@@ -29,7 +29,15 @@ async function browserScenario() {
     check(button&&!button.disabled,'missing or disabled: '+name+' '+action);
     button.click();
   }
+  let visitedCity=false;
   function openNpc(name) {
+    if(!visitedCity){
+      $('#field-map').click();
+      $('#crown-enter').click();
+      check($('#crown-city').open && $('#crown-city canvas') && document.querySelectorAll('#crown-city nav button').length===6,'capital entry');
+      $('#back-field').click();
+      visitedCity=true;
+    }
     $('#field-map').click();
     choice(name,'길 안내');
   }
