@@ -46,6 +46,7 @@ export const loot = {
   900001:{name:'노을결 파편',description:'황혼이 스민 광물. 평원의 사냥감이 떨어뜨립니다.',iconUrl:'public/icons/reward.webp'},
   910001:{name:'여명 순찰대 무기 상자',description:'상자를 열면 직업에 맞는 순찰대 무기를 받습니다.',iconUrl:'public/icons/reward.webp',use:'box'},
   910002:{name:'새벽매듭 흉갑',description:'여명의 요새에서 지급하는 가벼운 순찰용 흉갑.',iconUrl:'public/icons/chest-chain.webp',slot:5,gear:true,defense:12},
+  910010:{name:'푸른샘 마나약',description:'즉시 마나를 35 회복합니다.',iconUrl:'public/icons/potion.webp',use:'mana'},
   910004:{name:'새벽이슬 회복약',description:'즉시 체력을 45 회복합니다.',iconUrl:'public/icons/potion.webp',use:'potion'},
   910005:{name:'성소의 전술 비망록',description:'사용하면 이 캐릭터의 공격 기술 피해가 4 증가합니다.',iconUrl:'public/icons/reward.webp',use:'book'},
   910006:{name:'평원 군주의 잿빛 인장',description:'타락한 평원 군주를 물리친 개척자에게 바치는 인장.',iconUrl:'public/icons/reward.webp'},

@@ -1,8 +1,8 @@
 import { vanity } from './frontier-vanity.js?v=accounts1';
 import { actorMaterial } from './village-render.js?v=accounts1';
 import * as THREE from 'three';
-import { loadModel, rig } from './village-world.js?v=hunt3';
-import { rewardItem } from './frontier-quests.js?v=hunt3';
+import { loadModel, rig } from './village-world.js?v=plains3';
+import { rewardItem } from './frontier-quests.js?v=plains3';
 
 const directory = 'public/quality/equipment/';
 
@@ -264,6 +264,9 @@ export async function showInventory(profile, actor, model, vitals, savedItems, o
     }
     async function toggle(item) {
       if(item?.use){
+      if(item.use==='potion'||item.use==='mana'){
+        document.dispatchEvent(new CustomEvent('frontier-potion',{detail:item.id}));return;
+      }
         if(item.use==='book'&&items.some(i=>i.id===910009)) return;
         item.count--;
         if(!item.count){items.splice(items.indexOf(item),1);current=null;}
@@ -271,7 +274,7 @@ export async function showInventory(profile, actor, model, vitals, savedItems, o
         if(item.use==='book') addLoot({...rewardItem(910009,job.id),count:1});
         render();
         onChange(snapshot());
-        if(item.use==='potion') document.dispatchEvent(new Event('frontier-potion'));
+
         return;
       }
       if (!gear(item) || !allowedWeapon(job.id,item.visual??item.id)) return;
@@ -356,15 +359,15 @@ export async function showInventory(profile, actor, model, vitals, savedItems, o
     onTradeReady?.((id,delta,settle)=>{
       const definition=rewardItem(id,job.id);
       const stack=items.find(item=>item.id===id);
-      if (!definition || ![1,-1].includes(delta)) return false;
-      if (delta<0 && (!stack?.count || stack.equipped)) return false;
-      if (delta>0) addLoot({...definition,count:1});
-      else if (--stack.count===0) {
+      if (!definition || !Number.isSafeInteger(delta)||!delta) return false;
+      if (delta<0 && (!stack?.count || stack.count < -delta || stack.equipped)) return false;
+      if (delta>0) addLoot({...definition,count:delta});
+      else if ((stack.count+=delta)===0) {
         items.splice(items.indexOf(stack),1);
         if (current===stack) current=null;
       }
-      settle();render();onChange(snapshot());return true;
-    });
+      settle();render();select(current);onChange(snapshot());return true;
+    },()=>items);
     document.addEventListener('frontier-loot',event=>{
       for(const loot of event.detail) addLoot(loot);
       render();

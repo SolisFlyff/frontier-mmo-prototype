@@ -192,7 +192,7 @@ export class World {
       loadModel('public/quality/actors/Monster_1008522.glb'),
       loadModel('public/quality/actors/Monster_1008523.glb'),
       resource('public/village/people.json?v=hunt3', 'json'),
-      resource('public/village/monsters.json?v=highlands1', 'json'),
+      resource('public/village/monsters.json?v=plains2', 'json'),
       this.loadTile(),
     ]);
     this.characters = [npcA, npcB];

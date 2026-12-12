@@ -95,13 +95,32 @@ const neighbors = [[1,0],[-1,0],[0,1],[0,-1],[1,1],[-1,1],[1,-1],[-1,-1]];
 
 function route(world, start, goal, radius, grid) {
   const obstacles=world.obstacles.filter(box=>!inside(box,start.x,world.ground(start.x,start.z),start.z));
+  // Prefer the open lanes between camps. Only enter the destination pack
+  // on final approach, and allow a player already in danger to leave.
+  const threats=(world.records||[]).filter(m=>m.hostile&&!m.practice&&!m.defeated);
+  const camp=threats.some(t=>Math.hypot(goal.x-t.x,goal.z-t.z)<(t.boss?12:8)+radius);
+  function danger(x,z){
+    let risk=0;
+    const remaining=Math.hypot(x-goal.x,z-goal.z);
+    for(const m of threats){
+      const range=m.boss?12:8;
+      const d2=(m.x-x)**2+(m.z-z)**2;
+      if(d2>(range+2)**2)continue;
+      const d=Math.sqrt(d2);
+      const final=camp && remaining<range+6;
+      const escape=Math.hypot(start.x-m.x,start.z-m.z)<range;
+      if(d<range && !escape && !final)risk+=16;
+      risk+=Math.max(0,range+2-d)*(final ? .08 : escape ? 1 : .25);
+    }
+    return risk;
+  }
   const cells = new Map();
   function cell(i,j) {
     const key=i+','+j;
     if (!cells.has(key)) {
       const x=start.x+i*grid,z=start.z+j*grid,y=world.ground(x,z);
       const blocked=!Number.isFinite(y)||obstacles.some(box=>inside(box,x,y,z));
-      cells.set(key,{i,j,x,y,z,blocked,cost:Infinity,closed:false});
+      cells.set(key,{i,j,x,y,z,blocked,risk:blocked?Infinity:danger(x,z),cost:Infinity,closed:false});
     }
     return cells.get(key);
   }
@@ -124,7 +143,7 @@ function route(world, start, goal, radius, grid) {
       const next=cell(current.i+dx,current.j+dz);
       if(next.closed || next.blocked || Math.abs(next.y-current.y)>1.25) continue;
       if(dx&&dz&&(cell(current.i+dx,current.j).blocked || cell(current.i,current.j+dz).blocked)) continue;
-      const cost=current.cost+grid*Math.hypot(dx,dz);
+      const cost=current.cost+grid*Math.hypot(dx,dz)*(1+next.risk);
       if(cost>=next.cost || !clear(world,obstacles,current,next)) continue;
       if(next.cost===Infinity)open.push(next);
       next.cost=cost;
@@ -164,6 +183,7 @@ export class QuestTrail {
 
   start(target, retry=0) {
     this.retry=retry;
+    this.checkAt=0;
     this.target=target;
     this.due=0;
     this.points=[];
@@ -194,6 +214,16 @@ export class QuestTrail {
     const meters=Math.hypot(target.x-player.x,target.z-player.z);
     this.distance.textContent=Math.ceil(meters)+' m'+(this.due && !this.group.visible ? ' · 경로를 찾는 중' : '');
     if(meters<=radius && approach(world,player,target)){this.stop();arrive();return;}
+    if(driving && this.cursor<this.points.length && now>=this.checkAt){
+      this.checkAt=now+450;
+      const shifted=Math.hypot(this.destination.x-target.x,this.destination.z-target.z)>3;
+      const unsafe=this.points.slice(this.cursor,this.cursor+4).some(p=>(world.records||[]).some(m=>{
+        if(!m.hostile||m.practice||m.defeated)return false;
+        const range=m.boss?11:7;
+        return Math.hypot(m.x-p.x,m.z-p.z)<range && Math.hypot(m.x-player.x,m.z-player.z)>range+1 && Math.hypot(p.x-target.x,p.z-target.z)>range+6;
+      }));
+      if(shifted || (unsafe && now>=(this.replanAt||0))){this.replanAt=now+3500;this.start(this.target)}
+    }
     if(driving && this.cursor<this.points.length){
       if(now>=this.due){
         this.due=now+250;

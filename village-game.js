@@ -10,12 +10,12 @@ import { sound } from './soundManager.js?v=hunt2';
 import { description, power, skillState } from './frontier-skills.js?v=accounts1';
 import { capital } from './crown-city.js';
 import * as THREE from 'three';
-import { fieldPanel, serviceFor, countWatcher, quote, fieldDrop } from './frontier-field.js?v=hunt3';
-import { QuestTrail, updateNameplates, approach, stride, stepLimit } from './village-navigation.js?v=gate1';
-import { World, START } from './village-world.js?v=hunt3';
-import { attachEquipment, loadEquipment, showInventory } from './village-equipment.js?v=hunt3';
+import { fieldPanel, serviceFor, countWatcher, quote, fieldDrop } from './frontier-field.js?v=plains3';
+import { QuestTrail, updateNameplates, approach, stride, stepLimit } from './village-navigation.js?v=plains3';
+import { World, START } from './village-world.js?v=plains3';
+import { attachEquipment, loadEquipment, showInventory } from './village-equipment.js?v=plains3';
 
-import { BASTION, chapters, GUIDE_NAME, questState, rewardItem, SANCTUARY, TITLE } from './frontier-quests.js?v=hunt3';
+import { BASTION, chapters, GUIDE_NAME, questState, rewardItem, SANCTUARY, TITLE } from './frontier-quests.js?v=plains3';
 import { levelFor, writePlayer } from './saveManager.js?v=hunt3';
 
 const $ = selector => document.querySelector(selector);
@@ -53,7 +53,7 @@ function toggleMount(){
 }
 const unlocked=skill=>levelFor(xp)>=skill.level;
 const currentSkill=id=>power(skills[id],training.ranks[id]);
-const panelOpen=()=>['inventory','quest-dialog','skill-book','audio-settings','stats-dialog','guild-dialog','shop-dialog','field-dialog'].some(id=>$('#'+id).open);
+const panelOpen=()=>['belt-settings','inventory','quest-dialog','skill-book','audio-settings','stats-dialog','guild-dialog','shop-dialog','field-dialog'].some(id=>$('#'+id).open);
 const slots = [...document.querySelectorAll('.skill')];
 const ends = [0, 0, 0, 0];
 const combatAim = new THREE.Vector2();
@@ -115,7 +115,7 @@ let player, renderer, sun, target, stickPointer, drag, layoutTimer;
 let yaw = -1.28, pitch = 0.38, hp, mp, last = 0, notifyUntil = 0;
 let quest=questState(null), talkAction=null, routeToGuide=false;
 let autoMove=false, questHunt=null, routeWatch=null;
-let fieldGoal=null, openField, tradeInventory;
+let fieldGoal=null, openField, tradeInventory, bagView;
 
 function atNpc(npc) {
   return !respawnAt && !npc?.hostile && npc?.root && distance(npc.root.position,player.root.position)<=6;
@@ -131,9 +131,9 @@ function visitField(goal) {
   setAuto(false); trail.start(goal); autoMove=true; routeWatch=null;
   $('#auto-move-status').hidden=false;
 }
-function fieldTrade(npc,id) {
+function fieldTrade(npc,id,sell=0) {
   if (!atNpc(npc) || !tradeInventory) return '상인에게 가까이 이동하세요.';
-  const offer=quote(npc.id,id,gold,items,profile.job.id);
+  const offer=quote(npc.id,id,gold,items,profile.job.id,sell);
   if (!offer) return '소지금과 보유 수량을 확인하세요.';
   if (!tradeInventory(id,offer.count,()=>{gold+=offer.gold;})) return '거래할 수 없습니다.';
   progressHud();
@@ -520,7 +520,7 @@ function bindInputs() {
     });
   }
   $('#quest-confirm').addEventListener('click',()=>{const action=talkAction;talkAction=null;action?.();});
-  document.addEventListener('frontier-potion',()=>{hp=Math.min(profile.maxHp,hp+45);saveProgress();say('새벽이슬 회복약 사용');});
+  document.addEventListener('frontier-potion',e=>drink(e.detail));
   $('.quest').addEventListener('click', event=>{ if (!event.target.closest('#talk')) startGuide(true); });
   $('#landscape-fullscreen').addEventListener('click', enableLandscape);
   addEventListener('resize', () => {
@@ -590,7 +590,61 @@ function walk(dt,now) {
   }
 }
 
+const flasks=[910004,910010];
+let refreshBelt=()=>{},drink=()=>false;
+function bindBelt(){
+  const key='frontier.belt.'+playerId;
+  let state={limits:[0,0],until:0};
+  try{const data=JSON.parse(localStorage.getItem(key));if(data?.limits?.length===2)state=data;}catch{}
+  const persist=()=>{try{localStorage.setItem(key,JSON.stringify(state));}catch{}};
+  const belt=document.createElement('div'),settings=document.createElement('dialog');
+  belt.id='belt';settings.id='belt-settings';settings.className='progress-modal';
+  settings.innerHTML='<h3>물약 자동 사용</h3><p>설정한 비율 이하에서 사용 · HP 우선 · 공용 대기 8초</p>';
+  const count=id=>items?.find(i=>i.id===id)?.count||0;
+  const buttons=flasks.map((id,i)=>{
+    const label=i?'MP':'HP',button=document.createElement('button');
+    button.onclick=()=>drink(id);button.title=label+' 물약 사용';belt.append(button);
+    const row=document.createElement('label'),select=document.createElement('select');
+    row.textContent=label+' 물약 ';select.add(new Option('자동 끔','0'));
+    for(let n=10;n<=90;n+=10)select.add(new Option(n+'%',n));
+    select.value=state.limits[i];select.onchange=()=>{state.limits[i]=+select.value;persist()};
+    row.append(select);settings.append(row);return button;
+  });
+  const gear=document.createElement('button');gear.textContent='설정';gear.onclick=()=>settings.showModal();belt.append(gear);
+  const done=document.createElement('button');done.textContent='확인';done.onclick=()=>settings.close();settings.append(done);
+  $('#play-screen').append(belt,settings);
+  drink=id=>{
+    const i=flasks.indexOf(id),now=Date.now();
+    if(i<0||!hp||respawnAt||now<state.until||!count(id)||!tradeInventory)return false;
+    if(i?mp>=profile.maxMp:hp>=profile.maxHp)return false;
+    return tradeInventory(id,-1,()=>{
+      if(i)mp=Math.min(profile.maxMp,mp+35);else hp=Math.min(profile.maxHp,hp+45);
+      state.until=now+8000;persist();say(i?'푸른샘 마나약 사용':'새벽이슬 회복약 사용');
+    });
+  };
+  let due=0;
+  refreshBelt=now=>{
+    if(now<due)return;due=now+150;
+    const wait=Math.ceil((state.until-Date.now())/1000);
+    buttons.forEach((button,i)=>{
+      const id=flasks[i],limit=state.limits[i],qty=count(id);
+      const text=(i?'MP ':'HP ')+qty+'\n'+(wait>0?wait+'초':limit?limit+'%':'수동');
+      if(button.textContent!==text)button.textContent=text;
+      button.disabled=!qty||wait>0;
+      if(limit&&qty&&wait<=0&&!panelOpen()&&(i?mp/profile.maxMp:hp/profile.maxHp)*100<=limit)drink(id);
+    });
+  };
+}
+let engagedUntil=0;
+// Passing through a choke point must not pull a new pack. Existing fights
+// and already telegraphed boss attacks still resolve normally.
+function travelling(now){
+  const goal=trail.target?.root?.position??trail.target;
+  return autoMove && goal && now>engagedUntil && routeAim.lengthSq()>0 &&
+    (!trail.target.hostile || distance(player.root.position,goal)>9);
+}
 function incoming(amount,now,magic=false) {
+  engagedUntil=now+5000;
   if(respawnAt)return;
   if(now<immuneUntil){
     if(now-lastEvade>220){
@@ -629,7 +683,7 @@ function updateBoss(now) {
       if(distance(point,player.root.position)<=5.3&&Math.abs(point.y-player.root.position.y)<3)incoming(21,now,true);
     }
   }
-  if(bossPattern || respawnAt)return;
+  if(bossPattern || respawnAt || travelling(now))return;
   const enemy=world.actors.find(e=>e.boss&&e.root&&!e.defeated&&now>=(e.patternAt??0)&&distance(e.root.position,player.root.position)<11);
   if(!enemy)return;
   enemy.patternAt=now+7300;
@@ -650,6 +704,8 @@ function enemies(dt,now) {
     const p = enemy.root.position, goal = player.root.position;
     const d = distance(p, goal);
     enemy.cool -= dt;
+    if(travelling(now)){enemy.motion.play('idle');continue;}
+    if(d<7 && Math.abs(p.y-goal.y)<4)engagedUntil=now+3500;
     if (d < 7 && Math.abs(p.y - goal.y) < 4 && d > 2) {
       face(enemy.root,goal.x-p.x,goal.z-p.z,dt);
       const moved=world.place(enemy.root, p.x + (goal.x - p.x) / d * dt * 2.1,
@@ -804,6 +860,7 @@ function damage(record, amount, critical=false) {
   else impactAxis.normalize();
   record.flashUntil = now + (critical ? 175 : 102);
   if(record.flash)record.flash.value=1;
+  engagedUntil=performance.now()+5000;
   record.hp = Math.max(0, record.hp - amount);
   if (!record.hp) {
     record.defeated = true;
@@ -979,6 +1036,7 @@ function frame(now) {
     layoutTimer = now + 250;
   }
   if(dt>0)enemies(dt,now);
+  refreshBelt(now);
   if(now<dodgeUntil&&now>=nextDashFx){
     effects.burst(player.root.position,.72,'dash');
     nextDashFx=now+85;
@@ -1097,8 +1155,9 @@ export async function enterVillage(selected, model, progress, saved=null) {
     attachEquipment(player, equipment);
     player.wearing=growth.wearing;
     vanity(player,growth.wearing,scene);
-    items=await showInventory(profile,player,model,()=>({hp,mp}),saved?.items,value=>{items=value;applyGrowth(growth);saveProgress();},trade=>{tradeInventory=trade;});
-    openField=fieldPanel({read:()=>({position:player.root.position,people:world.records,gold,items,job:profile.job.id,contract:quest.contract}),go:visitField,exchange:fieldTrade,contractAction:fieldContract});
+    items=await showInventory(profile,player,model,()=>({hp,mp}),saved?.items,value=>{items=value;applyGrowth(growth);saveProgress();},(trade,view)=>{tradeInventory=trade;bagView=view;});
+    bindBelt();
+  openField=fieldPanel({read:()=>({position:player.root.position,people:world.records,gold,items:bagView?.()||items,job:profile.job.id,contract:quest.contract}),go:visitField,exchange:fieldTrade,contractAction:fieldContract});
     applyGrowth(growth);
     progressionPanels({profile,avatar:model,actor:player,read:()=>growth,level:()=>levelFor(xp),items:()=>items,
       write:state=>{applyGrowth(state,true);saveProgress();},notify:say,toggleMount});

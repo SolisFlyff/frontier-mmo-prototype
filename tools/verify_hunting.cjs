@@ -45,10 +45,10 @@ async function browserScenario() {
     choice(name,'길 안내');
   }
   try {
-    const {World,loadModel}=await import('./village-world.js?v=hunt3');
-    const {loadEquipment}=await import('./village-equipment.js?v=hunt3');
+    const {World,loadModel}=await import('./village-world.js?v=plains3');
+    const {loadEquipment}=await import('./village-equipment.js?v=plains3');
     const {buildProfile,races,classes}=await import('./village-roster.js?v=accounts1');
-    const {enterVillage}=await import('./village-game.js?v=hunt3');
+    const {enterVillage}=await import('./village-game.js?v=plains3');
     const {localPlayer}=await import('./saveManager.js?v=hunt3');
     let field;
     const layout=World.prototype.updateActors;
@@ -59,7 +59,7 @@ async function browserScenario() {
     };
     const restored=sessionStorage.getItem('hunting-test-resume')==='1';
     const profile=buildProfile('초소궁수',races[0],classes[2]);
-    const fixture={id:'field-ui-fixture',name:profile.name,race:0,job:2,xp:0,gold:30,hp:90,mp:70,
+    const fixture={id:'field-ui-fixture',name:profile.name,race:0,job:2,xp:0,gold:44,hp:30,mp:1,
       position:{x:3710,y:0,z:-544,yaw:-1.28},quest:{chapter:1,phase:'active',progress:2},
       items:[{id:9603,count:1,equipped:true},{id:900001,count:2,equipped:false}]};
     $('#title-screen').hidden=true;
@@ -86,8 +86,8 @@ async function browserScenario() {
       for(const name of expected[job]) check(parts.some(p=>p.name===name),'job '+job+' missing '+name);
       if(job===2)check(parts.find(p=>p.name==='small-bow').bone===126,'left hand socket');
     }
-    const {QuestTrail}=await import('./village-navigation.js?v=gate1');
-    const {destinations}=await import('./frontier-field.js?v=hunt3');
+    const {QuestTrail}=await import('./village-navigation.js?v=plains3');
+    const {destinations}=await import('./frontier-field.js?v=plains3');
     const {Scene,Vector3}=await import('three');
     const probe=new QuestTrail(new Scene());
     const start=new Vector3(3664.405,field.ground(3664.405,-557.2542),-557.2542);
@@ -111,19 +111,40 @@ async function browserScenario() {
     probe.update({obstacles:[],ground:(x,z)=>Math.abs(x)<.3 && z<3 ? 1 : terrain(x,z)},origin,1,premature,1,true);
     check(probe.points.some(p=>p.z>=3),'cut across raised terrain');
     await note('wall, narrow gate retry and terrain detour verified');
+    for(const mob of field.records.filter(m=>m.id?.startsWith('highlands-'))){
+      check(field.ground(mob.x,mob.z)<92,'mountain spawn '+mob.id);
+      if(!mob.id.endsWith('-0'))continue;
+      probe.start(mob);probe.update(field,start,1,()=>{},5,true);
+      check(probe.points.length>1,'unreachable '+mob.id);
+    }
+    await note('flat spawns and 50 hunting routes verified');
     probe.stop();
     const left=$('#joy').getBoundingClientRect(), right=$('#skills').getBoundingClientRect();
     check(left.width>=60 && right.left>left.right,'landscape control overlap');
     await note('six class loadouts, native bow, distant actors, village-to-field paths and landscape controls verified');
     await until(()=>document.querySelectorAll('.nameplate').length>3,'NPC and monster nameplates');
     await openNpc('보급병 세아');
-    choice('노을결 파편','1개 판매');
-    check(localPlayer().gold===34&&item(900001).count===1,'sale settlement');
+    choice('노을결 파편','판매');
+    const sale=$('.sale-box');sale.querySelector('button').click();
+    check(sale.querySelector('input').value==='2'&&localPlayer().gold===44,'MAX preview');
+    sale.querySelector('button:last-child').click();
+    check(localPlayer().gold===52&&!item(900001),'sale settlement');
     choice('새벽매듭 흉갑','1개 구매');
     choice('새벽이슬 회복약','1개 구매');
-    check(localPlayer().gold===6&&item(910004).count===1,'purchase settlement');
+    choice('새벽이슬 회복약','1개 구매');
+    choice('푸른샘 마나약','1개 구매');
+    choice('푸른샘 마나약','1개 구매');
+    check(localPlayer().gold===6&&item(910004).count===2,'purchase settlement');
     check(choiceButton('새벽매듭 흉갑 1개 구매').disabled,'duplicate gear purchase');
     $('#field-dialog').close();
+    $('#belt button:last-child').click();
+    const limit=$('#belt-settings select');limit.value='90';limit.onchange();
+    $('#belt-settings').close();
+    await until(()=>item(910004)?.count===1,'automatic HP potion',7000);
+    limit.value='0';limit.onchange();
+    document.dispatchEvent(new CustomEvent('frontier-potion',{detail:910010}));
+    check(item(910010).count===2,'shared cooldown bypass');
+    await note('MAX settlement, auto HP and shared MP cooldown verified');
     $('#inventory-open').click();
     $('#inventory-items [data-item="910002"]').click();
     $('#inventory-action').click();
@@ -137,7 +158,7 @@ async function browserScenario() {
     $('.quest').click();
     await until(()=>$('#quest-distance').textContent.includes('m')||localPlayer().quest.phase==='ready','quest distance/path');
     await until(()=>localPlayer().quest.phase==='ready','wolf combat did not complete',110000);
-    check(localPlayer().quest.progress===3&&item(900001).count>=2,'wolf drops and kill credit');
+    check(localPlayer().quest.progress===3&&item(900001).count>=1,'wolf drops and kill credit');
     await note('wolf killed on auto route and loot saved');
     sessionStorage.setItem('hunting-test-resume','1');
     location.reload();
