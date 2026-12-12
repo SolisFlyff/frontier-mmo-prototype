@@ -1,0 +1,21 @@
+// TGAME_RAGEZONE.TLEVELCHART. The shared server still indexes saves by 50*(level-1)^2.
+export const thresholds=[0,30,178,554,1284,2505,4363,7013,10618,18346,24373,31879,41051,52079,65160,80494,98285,118742,142077,185476,215219,248499,285543,326580,371843,421568,475993,535360,599914,716667,792338,873944,961741,1055986,1156938,1264859,1380014,1502670,1633095,1867560,2014339,2169707,2333941,2507321,2690127,2882644,3085156,3297951,3521318,3923253,4168638,4425473,4694055,4974681,5267651,5573267,5891832,6223650,6569028,7192819,7566244,7954158,8356874,8774706,9207971,9656985,10122068,10603540,11101723,12005865,12538441,13088702,13656976,14243591,14848878,15473169,16116797,16780096,17463401,18710108,21752298,24882780,28102987,31414351,34818320,38316336,41909856,45600337,49389245,54007046,57997209,62090218,66287555,70590707,75001164,79520427,84149998,88891386,93746103,99664347,104750278,109954099,115277347,120721550,126288255,131979003,137795343,143738830,149811017,157217406,163551694,170019383,176622051,183361278,190238647,197255746,204414167,211715505,219161361,228249830,235989543,243878600,251918618,260111222,268458033,276960681];
+export function progress(legacy,exact){
+  const level=1+Math.floor(Math.sqrt(legacy/50));
+  const base=thresholds[level-1],end=thresholds[level];
+  if(end==null)return {level,total:base??legacy,have:0,need:0};
+  const need=end-base;
+  const total=Number.isSafeInteger(exact)&&exact>=base&&exact<end?exact:
+    base+Math.floor((legacy-50*(level-1)**2)*need/(50*(2*level-1)));
+  return {level,total,have:total-base,need};
+}
+export function award(legacy,exact,gain){
+  const p=progress(legacy,exact);
+  if(!p.need)return {legacy,total:p.total};
+  const total=Math.min(thresholds.at(-1),p.total+gain);
+  let level=p.level;
+  while(level<thresholds.length && total>=thresholds[level])level++;
+  const unit=50*(level-1)**2;
+  const fraction=level===thresholds.length?0:(total-thresholds[level-1])/(thresholds[level]-thresholds[level-1]);
+  return {legacy:Math.max(legacy,unit+Math.floor(fraction*50*(2*level-1))),total};
+}

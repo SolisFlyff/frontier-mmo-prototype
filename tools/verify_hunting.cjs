@@ -51,11 +51,11 @@ async function browserScenario() {
     choice(name,'길 안내');
   }
   try {
-    const {World,loadModel}=await import('./village-world.js?v=coast4');
-    const {loadEquipment}=await import('./village-equipment.js?v=plains3');
-    const {buildProfile,races,classes}=await import('./village-roster.js?v=accounts1');
-    const {enterVillage}=await import('./village-game.js?v=coast4');
-    const {localPlayer}=await import('./saveManager.js?v=hunt3');
+    const {World,loadModel}=await import('./village-world.js?v=native3');
+    const {loadEquipment}=await import('./village-equipment.js?v=native3');
+    const {buildProfile,races,classes}=await import('./village-roster.js?v=native3');
+    const {enterVillage}=await import('./village-game.js?v=native3');
+    const {localPlayer}=await import('./saveManager.js?v=native3');
     let field;
     const layout=World.prototype.updateActors;
     World.prototype.updateActors=function(...args) {
@@ -79,6 +79,7 @@ async function browserScenario() {
     check(field.distant.some(r=>Math.hypot(r.x-3710,r.z+544)>76),'distant monsters missing');
     check(field.batches.flat().some(m=>m.count>0&&m.geometry.attributes.position.count),'distant geometry');
     if (restored) {
+      check(localPlayer().growth.exactXP===Number(sessionStorage.getItem('chartXp')),'chart XP changed on reload');
       check(item(910002)?.equipped&&item(910004)?.count>=1,'equipment after reload');
       check(localPlayer().quest.contract.phase==='active'&&localPlayer().quest.phase==='ready','quests after reload');
       check(localPlayer().gold>=6,'gold after reload');
@@ -93,8 +94,21 @@ async function browserScenario() {
       if(job===2)check(parts.find(p=>p.name==='small-bow').bone===126,'left hand socket');
     }
     const {QuestTrail}=await import('./village-navigation.js?v=coast4');
-    const {destinations}=await import('./frontier-field.js?v=coast4');
+    const {destinations}=await import('./frontier-field.js?v=native3');
     const {Scene,Vector3}=await import('three');
+    const {vanity}=await import('./frontier-vanity.js?v=native3');
+    const {combatEffects}=await import('./combatEffects.js?v=native3');
+    const dummy=new Scene(),socket=new Scene(),stage=new Scene();
+    const actor={root:dummy,visual:{traverse:fn=>fn({isSkinnedMesh:true,skeleton:{bones:Array(7).fill(socket)}})}};
+    const appearance=vanity(actor,{pet:true,wings:true,mount:true},stage,true);
+    appearance.update(.016,200,6,true);
+    check(dummy.children.some(o=>o.userData.tails?.length===9)&&socket.children.length===1&&appearance.mountedPreview,'companion equipment');
+    appearance.dispose();
+    const fx=combatEffects(stage,0x4488ff),baseCount=stage.children.length;
+    for(const id of [100,200,325,400,514,600])fx.cast(new Vector3(),new Vector3(4,0,2),id,0xffaaee);
+    fx.update(.05,new Vector3(),false,40);check(stage.children.length===baseCount+6,'skill visuals');
+    fx.update(.5,new Vector3(),false,540);check(stage.children.length===baseCount,'effect cleanup');
+    await note('horse, nine tails, wings, class effects and cleanup verified');
     const probe=new QuestTrail(new Scene());
     function plan(...args){
       let slices=0;
@@ -177,6 +191,8 @@ async function browserScenario() {
     await until(()=>$('#quest-distance').textContent.includes('m')||localPlayer().quest.phase==='ready','quest distance/path');
     await until(()=>localPlayer().quest.phase==='ready','wolf combat did not complete',110000);
     check(localPlayer().quest.progress===3&&item(900001).count>=1,'wolf drops and kill credit');
+    check(localPlayer().growth.exactXP>0,'chart XP was not saved');
+    sessionStorage.setItem('chartXp',String(localPlayer().growth.exactXP));
     await note('wolf killed on auto route and loot saved');
     sessionStorage.setItem('hunting-test-resume','1');
     location.reload();
@@ -186,6 +202,19 @@ async function browserScenario() {
 }
 
 async function verify(){
+  const {thresholds,progress,award}=await import('../native-levels.js');
+  const {makeSkills}=await import('../frontier-skills.js');
+  for(let i=1;i<=125;i++){
+    const base=50*(i-1)**2;
+    assert.equal(progress(base).total,thresholds[i-1]);
+    const end=award(base,thresholds[i]-1,1);
+    assert.equal(end.legacy,50*i*i);
+    assert.equal(progress(end.legacy,end.total).total,thresholds[i]);
+  }
+  const skills=Array.from({length:6},(_,i)=>makeSkills(i)).flat();
+  assert.equal(new Set(skills.map(s=>s.nativeId)).size,24);
+  assert.ok(skills.every(s=>s.cooldown>0&&s.range>0&&s.cost>=0));
+  console.log('PASS 125 chart boundaries, 24 skills');
   for(const file of fs.readdirSync(root).filter(f=>f.endsWith('.js'))){
     const result=spawnSync(process.execPath,['--check',path.join(root,file)],{encoding:'utf8'});
     assert.equal(result.status,0,result.stderr);

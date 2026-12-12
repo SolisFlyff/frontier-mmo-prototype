@@ -191,8 +191,8 @@ export class World {
       loadModel('public/quality/actors/Monster_1008518.glb'),
       loadModel('public/quality/actors/Monster_1008522.glb'),
       loadModel('public/quality/actors/Monster_1008523.glb'),
-      resource('public/village/people.json?v=hunt3', 'json'),
-      resource('public/village/monsters.json?v=coast1', 'json'),
+      resource('public/village/people.json?v=native1', 'json'),
+      resource('public/village/monsters.json?v=native1', 'json'),
       this.loadTile(true),
     ]);
     this.characters = [npcA, npcB];
@@ -299,7 +299,7 @@ export class World {
       .filter(r => !r.defeated && Math.hypot(r.x - position.x, r.z - position.z) < (r.root ? 96 : 88) &&
         this.ground(r.x, r.z) !== undefined)
       .sort((a, b) => Math.hypot(a.x - position.x, a.z - position.z) - Math.hypot(b.x - position.x, b.z - position.z));
-    const visible = new Set([...near.filter(r => r.hostile).slice(0, 15), ...near.filter(r => !r.hostile).slice(0, 10)]);
+    const visible = new Set([...near.filter(r => r.hostile).slice(0, 15), ...near.filter(r => !r.hostile).slice(0, 13)]);
     for (const record of this.actors) {
       if (record.defeated && record.root && record.removeAt > performance.now()) visible.add(record);
     }

@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 
 export function combatEffects(scene, tint) {
+  const baseTint=tint;
   const effects=[], path=[], tip = new THREE.Vector3();
   const ribbonGeometry=new THREE.BufferGeometry();
   const ribbon=new THREE.Line(ribbonGeometry,new THREE.LineBasicMaterial({
@@ -19,7 +20,19 @@ export function combatEffects(scene, tint) {
     ribbon.geometry=new THREE.BufferGeometry().setFromPoints(path);
     ribbon.visible=path.length>1;
   }
-  function burst(origin,radius,type){
+  const flights=[];
+  function cast(from,to,id,color){
+    const a=from.clone(),b=to.clone();a.y+=1.2;b.y+=1;
+    const melee=id<300,bolt=id===325;
+    const shape=melee?new THREE.TorusGeometry(1,.045,5,24,Math.PI*1.4):new THREE.OctahedronGeometry(.18);
+    const mesh=new THREE.Mesh(shape,new THREE.MeshBasicMaterial({color,transparent:true,blending:THREE.AdditiveBlending,depthWrite:false}));
+    if(melee){mesh.rotation.x=1.2;mesh.rotation.y=.45}
+    else{mesh.position.copy(a);mesh.lookAt(b);mesh.scale.z=id<400?5:1.8}
+    if(bolt){a.copy(b);a.y+=7;mesh.position.copy(a);mesh.lookAt(b)}
+    scene.add(mesh);flights.push({mesh,a,b,melee,age:0});
+  }
+  function burst(origin,radius,type,tintOverride){
+    const tint=tintOverride??baseTint;
     const span=radius||1.05;
     const ring=new THREE.Mesh(new THREE.RingGeometry(.89,1,48),
       new THREE.MeshBasicMaterial({color:tint,transparent:true,side:THREE.DoubleSide,depthWrite:false,blending:THREE.AdditiveBlending}));
@@ -86,7 +99,13 @@ export function combatEffects(scene, tint) {
   }
   aura.visible=false;
   scene.add(aura);
-  return {burst,trace,update(dt,position,buffed,now){
+  return {burst,cast,trace,update(dt,position,buffed,now){
+    for(let i=flights.length-1;i>=0;i--){
+      const f=flights[i],m=f.mesh,t=(f.age+=dt)/.28;
+      if(t>=1){scene.remove(m);m.geometry.dispose();m.material.dispose();flights.splice(i,1);continue}
+      m.position.lerpVectors(f.a,f.b,t);m.rotation.z+=dt*14;m.material.opacity=Math.min(1,4*(1-t));
+      if(f.melee)m.scale.setScalar(.6+t);
+    }
     aura.visible=buffed;
     if(buffed){
       aura.position.copy(position);

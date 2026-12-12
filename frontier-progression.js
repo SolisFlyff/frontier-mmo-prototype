@@ -9,9 +9,9 @@ export {emblems};
 export const catalogue=[
   {id:'ember-mantle',slot:'costume',name:'노을직조 망토',icon:'◆',price:130,description:'노을빛을 머금은 짧은 어깨 망토.'},
   {id:'tide-glow',slot:'weapon',name:'물빛결 무기 외형',icon:'✧',price:115,description:'현재 무기에 청록색 광택을 입힙니다.'},
-  {id:'dusk-runner',slot:'mount',name:'황혼의 군마',icon:'♞',price:250,description:'평원을 가르는 밤빛 털과 황동 안장.'},
-  {id:'spark-fox',slot:'pet',name:'불씨꼬리 여우',icon:'✶',price:180,description:'작은 불빛을 감고 떠다니는 동행 정령.'},
-  {id:'dawn-fan',slot:'wings',name:'여명 부채깃',icon:'❖',price:210,description:'달릴 때 펼쳐지는 새벽빛 에너지 날개.'},
+  {id:'dusk-runner',slot:'mount',nativeId:31004,name:'경주마',icon:'♞',price:250,description:'탑승 시 이동 속도 50% 증가.'},
+  {id:'spark-fox',slot:'pet',nativeId:31191,name:'흑구미호',icon:'✶',price:180,description:'아홉 꼬리의 동행 펫 · 전리품 추가 회수.'},
+  {id:'dawn-fan',slot:'wings',nativeId:25009,name:'얼음 날개',icon:'❖',price:210,description:'달릴 때 펼쳐지는 얼음 결정 날개.'},
 ];
 const bounded=(value,max)=>Number.isSafeInteger(value)?Math.max(0,Math.min(max,value)):0;
 export function advancement(data,level){
@@ -31,14 +31,18 @@ export function advancement(data,level){
         [{name:member.name,rank:member.rank==='officer'?'officer':'member',
           level:Math.max(1,bounded(member.level,100)),job:bounded(member.job,5)}]:[]):[],
   }:null;
-  return {stats,left,owned,wearing,guild,diamonds:Number.isSafeInteger(data?.diamonds)?bounded(data.diamonds,1000000):1000};
+  return {stats,left,owned,wearing,guild,exactXP:Number.isSafeInteger(data?.exactXP)?data.exactXP:undefined,diamonds:Number.isSafeInteger(data?.diamonds)?bounded(data.diamonds,1000000):1000};
 }
 export function attributes(profile,state,items=[]){
   const {str,dex,vit,int}=state.stats;
-  const armor=(items??[]).some(x=>x.id===910002&&x.equipped)?2:0;
+  const worn=(items??[]).filter(row=>row.equipped);
+  const total=key=>worn.reduce((sum,row)=>sum+(row[key]||0),0);
+  const armor=total('defense')*.12;
+  const weapon=(total('minAttack')+total('maxAttack'))/2;
+  const focus=(total('minMagic')+total('maxMagic'))/2;
   const guild=state.guild ? 1+Math.floor(Math.sqrt(state.guild.xp/120)) : 0;
   return {
-    physical:str*.65, magic:int*.78, defense:vit*.19+armor, resist:vit*.15,
+    weapon,focus:focus||weapon,physical:str*.65, magic:int*.78, defense:vit*.19+armor, resist:vit*.15+total('magicDefense')*.12,
     critical:Math.min(.48,.05+dex*.006),critDamage:1.5+str*.014,
     evade:Math.min(.27,dex*.004), haste:1+Math.min(.65,dex*.009),
     regen:vit*.065,speed:6.6,

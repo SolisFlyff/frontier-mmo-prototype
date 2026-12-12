@@ -9,7 +9,7 @@ function ball(group,color,x,y,z,sx,sy,sz,glow=0){
   const o=piece(group,new THREE.IcosahedronGeometry(1,1),color,x,y,z,glow);o.scale.set(sx,sy,sz);return o;
 }
 function mount(){
-  const root=new THREE.Group(),hide=0x493145,brass=0xce9b60;
+  const root=new THREE.Group(),hide=0xddd6c5,brass=0xcca056;
   ball(root,hide,0,.97,0,.46,.43,.88);
   ball(root,hide,0,1.23,.61,.24,.55,.31).rotation.x=.38;
   ball(root,hide,0,1.58,.92,.27,.25,.42);
@@ -28,11 +28,19 @@ function mount(){
     ball(joint,0x201924,0,-.71,.04,.13,.11,.16);
     legs.push(joint);
   }
+  // Racehorse tack and mane.
+  for(const side of [-1,1]){
+    ball(root,0x543629,side*.38,1.08,-.16,.075,.27,.35);
+    ball(root,brass,side*.445,1.15,-.18,.04,.065,.065,.18);
+    const rein=piece(root,new THREE.CylinderGeometry(.017,.017,1.08,5),0x593422,side*.21,1.52,.53);
+    rein.rotation.x=Math.PI/2;
+  }
+  for(let i=0;i<8;i++)ball(root,0x8e8274,0,1.27+i*.066,.22+i*.054,.12,.19,.13);
   root.userData.legs=legs;
   return root;
 }
 function fox(){
-  const root=new THREE.Group(),fire=0xe07946,cream=0xffe4a6;
+  const root=new THREE.Group(),fire=0x22213b,cream=0xbfe9ff;
   ball(root,fire,0,.18,0,.18,.17,.29);
   ball(root,fire,0,.3,.21,.19,.17,.17);
   ball(root,cream,0,.26,.34,.113,.08,.11);
@@ -40,9 +48,14 @@ function fox(){
     piece(root,new THREE.ConeGeometry(.08,.22,4),fire,x,.49,.18).rotation.z=x<0?.23:-.23;
     ball(root,0x251c32,x,.34,.34,.025,.027,.025);
   }
-  const tail=ball(root,fire,.07,.26,-.28,.15,.145,.34);
-  tail.rotation.x=-.48;
-  ball(root,cream,.1,.38,-.48,.109,.11,.13,.32);
+  root.userData.tails=[];
+  for(let i=-4;i<=4;i++){
+    const tail=new THREE.Group();root.add(tail);tail.position.set(0,.19,-.18);
+    tail.rotation.y=i*.29;
+    ball(tail,fire,0,0,-.27,.078,.084,.3);
+    ball(tail,cream,0,0,-.52,.057,.055,.106,.45);
+    root.userData.tails.push(tail);
+  }
   return root;
 }
 function wings(){
@@ -50,10 +63,12 @@ function wings(){
   for(const side of [-1,1]){
     const hinge=new THREE.Group();
     root.add(hinge);hinges.push(hinge);
-    for(let i=0;i<5;i++){
-      const feather=piece(hinge,new THREE.ConeGeometry(.095,.53+i*.15,4),
-        i%2?0x86cce5:0xdbc2f8,side*(.18+i*.13),.04+i*.1,-.04,.29);
-      feather.rotation.z=-side*(.7+i*.105);
+    for(let i=0;i<9;i++){
+      const length=1.28-i*.065;
+      const feather=piece(hinge,new THREE.OctahedronGeometry(1),i%2?0x68beee:0xc7f8ff,
+        side*(.26+.055*i),.53-i*.106,-.07-i*.014,.27);
+      feather.scale.set(.091,length*.56,.058);
+      feather.rotation.z=-side*(.42+i*.205);
     }
   }
   root.userData.hinges=hinges;
@@ -129,7 +144,8 @@ export function vanity(actor,wearing,scene,isPreview=false){
         }
       }
       if(pet){
-        petTarget.set(.94,.31+Math.sin(time*.005)*.12,-.74);
+        pet.userData.tails.forEach((tail,i)=>{tail.rotation.x=.7-.09*Math.abs(i-4)+.12*Math.sin(time*.004+i*.65)});
+      petTarget.set(.94,.31+Math.sin(time*.005)*.12,-.74);
         if(!isPreview)petTarget.applyQuaternion(actor.root.quaternion).add(actor.root.position);
         pet.position.lerp(petTarget,1-Math.exp(-10*dt));
         pet.rotation.y=isPreview?-.45:actor.root.rotation.y;

@@ -1,4 +1,4 @@
-import { rewardItem, watcherGoal } from './frontier-quests.js?v=plains3';
+import { rewardItem, watcherGoal } from './frontier-quests.js?v=native3';
 import { toggleHudDialog } from './hud-dialogs.js?v=accounts1';
 
 export const destinations = [
@@ -71,9 +71,9 @@ export function fieldPanel({read, go, exchange, contractAction}) {
     heading.textContent=npc ? npc.name+' · '+serviceFor(npc) : '황혼 평원 지도';
     summary.textContent=npc && npc.id!=='aran' ? '소지금 '+state.gold+' 골드' : npc ? '평원 정찰대의 반복 의뢰' : '사냥터와 마을 사람';
     if (!npc) {
-      for (const place of [...destinations,...state.people.filter(p=>serviceFor(p)||p.guide)]) {
+      for (const place of [...destinations,...state.people.filter(p=>serviceFor(p)||p.guide||p.trainer)]) {
         const meters=Math.ceil(Math.hypot(place.x-state.position.x,place.z-state.position.z));
-        row(place.name,(place.detail||serviceFor(place)||'이야기 퀘스트')+' · '+meters+' m','길 안내',()=>guide(place));
+        row(place.name,(place.detail||serviceFor(place)||place.title||'이야기 퀘스트')+' · '+meters+' m','길 안내',()=>guide(place));
       }
     } else if (npc.id==='aran') {
       const c=state.contract;

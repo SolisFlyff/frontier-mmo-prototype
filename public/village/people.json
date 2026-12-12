@@ -1,12 +1,14 @@
 [
   {
     "id": "garen",
-    "name": "수비대장 가렌",
-    "title": "여명의 요새 수비대",
+    "name": "숀돌레온",
+    "title": "훈련 감독관",
     "x": 3663.11,
     "z": -559.91,
     "variant": 0,
-    "guide": true
+    "guide": true,
+    "nativeId": 26022,
+    "trainer": false
   },
   {
     "id": "rima",
@@ -43,5 +45,65 @@
     "z": -542,
     "variant": 0,
     "guide": false
+  },
+  {
+    "id": "recruit-26025",
+    "variant": 1,
+    "nativeId": 26025,
+    "x": 3656.38,
+    "z": -544.78,
+    "name": "대캄손",
+    "title": "훈련 교관",
+    "trainer": true
+  },
+  {
+    "id": "recruit-26026",
+    "variant": 0,
+    "nativeId": 26026,
+    "x": 3750.44,
+    "z": -591.53,
+    "name": "부아네",
+    "title": "훈련 교관",
+    "trainer": true
+  },
+  {
+    "id": "recruit-26027",
+    "variant": 1,
+    "nativeId": 26027,
+    "x": 3690.95,
+    "z": -563.77,
+    "name": "하세이드",
+    "title": "훈련병",
+    "trainer": false
+  },
+  {
+    "id": "recruit-26028",
+    "variant": 0,
+    "nativeId": 26028,
+    "x": 3691.38,
+    "z": -560.14,
+    "name": "오웨인",
+    "title": "훈련병",
+    "trainer": false
+  },
+  {
+    "id": "recruit-26029",
+    "variant": 1,
+    "nativeId": 26029,
+    "x": 3691.46,
+    "z": -558.38,
+    "name": "세이나",
+    "title": "훈련병",
+    "trainer": false
+  },
+  {
+    "id": "recruit-26030",
+    "variant": 0,
+    "nativeId": 26030,
+    "x": 3690.37,
+    "z": -556.56,
+    "name": "벨켄",
+    "title": "훈련병",
+    "trainer": false
   }
 ]

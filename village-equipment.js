@@ -1,8 +1,8 @@
-import { vanity } from './frontier-vanity.js?v=accounts1';
+import { vanity } from './frontier-vanity.js?v=native3';
 import { actorMaterial } from './village-render.js?v=accounts1';
 import * as THREE from 'three';
-import { loadModel, rig } from './village-world.js?v=plains3';
-import { rewardItem } from './frontier-quests.js?v=plains3';
+import { loadModel, rig } from './village-world.js?v=native3';
+import { rewardItem } from './frontier-quests.js?v=native3';
 
 const directory = 'public/quality/equipment/';
 
@@ -202,14 +202,14 @@ export async function showInventory(profile, actor, model, vitals, savedItems, o
   let preview, current, equipment=[], revision=0;
   note.textContent='시작 장비 불러오는 중';
   try {
-    inventory ??= fetch(new URL(directory+'starter.json?v=story1',import.meta.url)).then(response=>{
+    inventory ??= fetch(new URL(directory+'starter.json?v=native1',import.meta.url)).then(response=>{
       if (!response.ok) throw new Error('Inventory HTTP '+response.status);
       return response.json();
     });
     const defaults=(await inventory)[job.id];
     const items=defaults.map(original=>{
-      const item=job.id===2 && original.id===9603 ? {...original,id:701,name:'작은 활',level:1,durability:1800,minAttack:23,maxAttack:25,iconUrl:'public/icons/bow.webp'} : {...original};
-      if (job.id===2 && item.id===8402) Object.assign(item,{id:8401,name:'화살'});
+      const item=job.id===2 && original.id===9603 ? {...original,id:701,name:'작은 활',description:'Small bow',level:1,durability:1800,minAttack:23,maxAttack:25,iconUrl:'public/icons/bow.webp'} : {...original};
+      if (job.id===2 && item.id===8402) Object.assign(item,{id:8401,name:'화살',description:'Arrow'});
       if (item.id===501) Object.assign(item,rewardItem(501,job.id));
       item.equipped=item.bag===254 && allowedWeapon(job.id,item.id);
       return item;

@@ -1,4 +1,4 @@
-export const GUIDE_NAME='수비대장 가렌';
+export const GUIDE_NAME='숀돌레온';
 export const BASTION='여명의 요새';
 export const SANCTUARY={x:3768.66,z:-557.76,radius:9,name:'무너진 성소'};
 

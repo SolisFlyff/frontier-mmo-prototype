@@ -1,22 +1,296 @@
-const designs=[
-  ['새벽쐐기','성환의 파문','철빛 서약','여명성벽 붕락'],
-  ['무월 찌르기','잔영의 수레바퀴','무음의 맹세','검은 실금 폭풍'],
-  ['은깃 관통','초승깃 소나기','순풍의 각인','지평선 깃폭우'],
-  ['노을편 작렬','성운 고리','청휘의 결속','붉은 하늘 균열'],
-  ['백광의 쐐기','빛씨 파문','새벽숨 축복','열두 빛기둥'],
-  ['들숨가시','뿌리별 소용돌이','푸른 수액의 숨','대지맥 일깨우기'],
+// Verified TSKILLCHART rows by class mask. Type 1 mana costs scaled to mobile MP pools.
+const book=[
+  [
+    {
+      "nativeId": 100,
+      "source": "Overwhelming Hit",
+      "name": "강타",
+      "level": 1,
+      "range": 2,
+      "cooldown": 5,
+      "cost": 4,
+      "seconds": 0,
+      "radius": 0
+    },
+    {
+      "nativeId": 104,
+      "source": "Rage Hit",
+      "name": "분노의 일격",
+      "level": 4,
+      "range": 2,
+      "cooldown": 5,
+      "cost": 4,
+      "seconds": 4,
+      "radius": 0
+    },
+    {
+      "nativeId": 115,
+      "source": "Defence Call",
+      "name": "방어의 외침",
+      "level": 8,
+      "range": 2,
+      "cooldown": 600,
+      "cost": 5,
+      "seconds": 720,
+      "radius": 0
+    },
+    {
+      "nativeId": 126,
+      "source": "Bloody Dance",
+      "name": "피의 춤",
+      "level": 22,
+      "range": 2,
+      "cooldown": 16,
+      "cost": 10,
+      "seconds": 0,
+      "radius": 8
+    }
+  ],
+  [
+    {
+      "nativeId": 200,
+      "source": "Silent Hit",
+      "name": "무음 타격",
+      "level": 1,
+      "range": 2,
+      "cooldown": 5,
+      "cost": 4,
+      "seconds": 0,
+      "radius": 0
+    },
+    {
+      "nativeId": 201,
+      "source": "Merciless Hit",
+      "name": "무자비한 일격",
+      "level": 8,
+      "range": 2,
+      "cooldown": 3,
+      "cost": 1,
+      "seconds": 0,
+      "radius": 0
+    },
+    {
+      "nativeId": 217,
+      "source": "Vicious Precision",
+      "name": "치명적 정밀함",
+      "level": 4,
+      "range": 2,
+      "cooldown": 480,
+      "cost": 5,
+      "seconds": 600,
+      "radius": 0
+    },
+    {
+      "nativeId": 231,
+      "source": "Ghastly Look",
+      "name": "공포의 시선",
+      "level": 4,
+      "range": 2,
+      "cooldown": 8,
+      "cost": 11,
+      "seconds": 0,
+      "radius": 12
+    }
+  ],
+  [
+    {
+      "nativeId": 313,
+      "source": "Battle Arrow",
+      "name": "전투 화살",
+      "level": 1,
+      "range": 22,
+      "cooldown": 5,
+      "cost": 4,
+      "seconds": 3,
+      "radius": 0
+    },
+    {
+      "nativeId": 315,
+      "source": "Poison Arrow",
+      "name": "독화살",
+      "level": 4,
+      "range": 22,
+      "cooldown": 9,
+      "cost": 4,
+      "seconds": 8,
+      "radius": 0
+    },
+    {
+      "nativeId": 329,
+      "source": "Falcon Eye",
+      "name": "매의 눈",
+      "level": 1,
+      "range": 22,
+      "cooldown": 15,
+      "cost": 10,
+      "seconds": 600,
+      "radius": 0
+    },
+    {
+      "nativeId": 325,
+      "source": "Lightning Arrow",
+      "name": "번개 화살",
+      "level": 8,
+      "range": 22,
+      "cooldown": 16,
+      "cost": 10,
+      "seconds": 5,
+      "radius": 0
+    }
+  ],
+  [
+    {
+      "nativeId": 400,
+      "source": "Flame Shot",
+      "name": "화염탄",
+      "level": 1,
+      "range": 20,
+      "cooldown": 5,
+      "cost": 4,
+      "seconds": 3,
+      "radius": 0
+    },
+    {
+      "nativeId": 402,
+      "source": "Fire Curse",
+      "name": "화염의 저주",
+      "level": 4,
+      "range": 20,
+      "cooldown": 9,
+      "cost": 4,
+      "seconds": 8,
+      "radius": 0
+    },
+    {
+      "nativeId": 427,
+      "source": "Mana Protective Barrier",
+      "name": "마나 보호막",
+      "level": 1,
+      "range": 2,
+      "cooldown": 720,
+      "cost": 7,
+      "seconds": 840,
+      "radius": 0
+    },
+    {
+      "nativeId": 416,
+      "source": "Ice Storm",
+      "name": "얼음 폭풍",
+      "level": 4,
+      "range": 20,
+      "cooldown": 18,
+      "cost": 9,
+      "seconds": 0,
+      "radius": 0
+    }
+  ],
+  [
+    {
+      "nativeId": 514,
+      "source": "Shadow Lightning",
+      "name": "암흑 번개",
+      "level": 1,
+      "range": 20,
+      "cooldown": 5,
+      "cost": 4,
+      "seconds": 3,
+      "radius": 0
+    },
+    {
+      "nativeId": 516,
+      "source": "Dark Curse",
+      "name": "어둠의 저주",
+      "level": 4,
+      "range": 20,
+      "cooldown": 9,
+      "cost": 4,
+      "seconds": 8,
+      "radius": 0
+    },
+    {
+      "nativeId": 509,
+      "source": "Cure",
+      "name": "치유",
+      "level": 4,
+      "range": 20,
+      "cooldown": 16,
+      "cost": 8,
+      "seconds": 0,
+      "radius": 0
+    },
+    {
+      "nativeId": 520,
+      "source": "Solar Eclipse",
+      "name": "일식",
+      "level": 8,
+      "range": 2,
+      "cooldown": 16,
+      "cost": 7,
+      "seconds": 5,
+      "radius": 8
+    }
+  ],
+  [
+    {
+      "nativeId": 600,
+      "source": "Mana Missile",
+      "name": "마나 탄환",
+      "level": 1,
+      "range": 20,
+      "cooldown": 5,
+      "cost": 4,
+      "seconds": 3,
+      "radius": 0
+    },
+    {
+      "nativeId": 602,
+      "source": "Mana Explosion",
+      "name": "마나 폭발",
+      "level": 4,
+      "range": 20,
+      "cooldown": 9,
+      "cost": 4,
+      "seconds": 8,
+      "radius": 0
+    },
+    {
+      "nativeId": 630,
+      "source": "Boiling Blood",
+      "name": "끓는 피",
+      "level": 12,
+      "range": 20,
+      "cooldown": 180,
+      "cost": 8,
+      "seconds": 840,
+      "radius": 0
+    },
+    {
+      "nativeId": 619,
+      "source": "Dark Crystal",
+      "name": "어둠의 수정",
+      "level": 12,
+      "range": 18,
+      "cooldown": 18,
+      "cost": 8,
+      "seconds": 7,
+      "radius": 8
+    }
+  ]
 ];
-const icons=['✦','◉','✧','✺'];
-export const unlocks=[1,2,3,5];
+export const unlocks=[1,1,1,1];
 export function makeSkills(job){
-  const ranged=job>=2;
-  const specs=[
-    {damage:ranged?15:17,cost:3,cooldown:.7,range:ranged?20:3.3},
-    {damage:25,cost:9,cooldown:6,range:ranged?20:4,radius:4.5},
-    {cost:8,cooldown:24,duration:15,healOverTime:job===4},
-    {damage:57,cost:19,cooldown:24,range:ranged?22:5,radius:7.5,stagger:1.15},
-  ];
-  return designs[job].map((name,id)=>({name,id,icon:icons[id],level:unlocks[id],...specs[id]}));
+  return book[job].map((row,id)=>{
+    const skill={...row,id,icon:['✦','◈','✧','✺'][id]};
+    if(id===2){
+      if(job===4)skill.restore=45;
+      else skill.duration=row.seconds;
+    }else{
+      skill.damage=[18,25,0,48][id];
+      if([315,402,516,602].includes(row.nativeId))skill.dot=row.seconds;
+      if([231,325,416,520].includes(row.nativeId))skill.stagger=Math.min(5,row.seconds||1.2);
+    }
+    return skill;
+  });
 }
 export function skillState(input,level){
   const ranks=unlocks.map((unlock,i)=>Number.isInteger(input?.ranks?.[i])&&level>=unlock ?
@@ -35,11 +309,10 @@ export function skillState(input,level){
 export function power(skill,rank){
   const extra=rank-1;
   return {...skill,rank,damage:skill.damage?Math.round(skill.damage*(1+.17*extra)):0,
-    radius:skill.radius?skill.radius+.55*extra:0,duration:skill.duration?skill.duration+2*extra:0};
+    radius:skill.radius,duration:skill.duration};
 }
 export function description(skill){
-  if(skill.duration)return skill.healOverTime ?
-    skill.duration+'초 동안 초당 체력 3 회복' : skill.duration+'초 동안 공격력 22%, 이동 속도 18% 증가, 치명타 확률 18%';
-  return '피해 '+skill.damage+(skill.radius?' · 반경 '+skill.radius.toFixed(1)+'m':' · 단일 대상')+
+  if(skill.restore)return '즉시 HP +'+skill.restore;
+  if(skill.duration)return skill.duration+'초 · '+({115:'받는 피해 감소',217:'치명타율 증가',329:'원거리 치명타율 증가',427:'마나로 피해 흡수',630:'공격력 증가'})[skill.nativeId];return '피해 '+skill.damage+(skill.dot?' · '+skill.dot+'초 지속 피해':'')+(skill.radius?' · 반경 '+skill.radius.toFixed(1)+'m':' · 단일 대상')+
     (skill.stagger?' · 경직 '+skill.stagger+'초':'');
 }

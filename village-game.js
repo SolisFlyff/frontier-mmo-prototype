@@ -1,22 +1,22 @@
-import {connectWorld} from './multiplayer.js?v=hunt3';
+import {connectWorld} from './multiplayer.js?v=native3';
 import { toggleHudDialog } from './hud-dialogs.js?v=accounts1';
-import { advancement, attributes } from './frontier-progression.js?v=accounts1';
-import { progressionPanels } from './progression-panels.js?v=hunt3';
-import { vanity } from './frontier-vanity.js?v=accounts1';
+import { advancement, attributes } from './frontier-progression.js?v=native3';
+import { progressionPanels } from './progression-panels.js?v=native3';
+import { vanity } from './frontier-vanity.js?v=native3';
 import { floatingText, setupChat } from './battleHud.js?v=accounts1';
 import { makePipeline } from './village-render.js?v=accounts1';
-import { combatEffects } from './combatEffects.js?v=accounts1';
+import { combatEffects } from './combatEffects.js?v=native3';
 import { sound } from './soundManager.js?v=hunt2';
-import { description, power, skillState } from './frontier-skills.js?v=accounts1';
-import { capital } from './crown-city.js?v=coast4';
+import { description, power, skillState } from './frontier-skills.js?v=native3';
+import { capital } from './crown-city.js?v=native3';
 import * as THREE from 'three';
-import { fieldPanel, serviceFor, countWatcher, quote, fieldDrop } from './frontier-field.js?v=coast4';
+import { fieldPanel, serviceFor, countWatcher, quote, fieldDrop } from './frontier-field.js?v=native3';
 import { QuestTrail, updateNameplates, approach, stride, stepLimit } from './village-navigation.js?v=coast4';
-import { World, START } from './village-world.js?v=coast4';
-import { attachEquipment, loadEquipment, showInventory } from './village-equipment.js?v=plains3';
+import { World, START } from './village-world.js?v=native3';
+import { attachEquipment, loadEquipment, showInventory } from './village-equipment.js?v=native3';
 
-import { BASTION, chapters, GUIDE_NAME, questState, rewardItem, SANCTUARY, TITLE } from './frontier-quests.js?v=plains3';
-import { levelFor, writePlayer } from './saveManager.js?v=hunt3';
+import { BASTION, chapters, GUIDE_NAME, questState, rewardItem, SANCTUARY, TITLE } from './frontier-quests.js?v=native3';
+import { levelFor, writePlayer } from './saveManager.js?v=native3';
 
 const $ = selector => document.querySelector(selector);
 let scene, targetMarker;
@@ -31,7 +31,7 @@ let riding=false, castMotion=null, nextDust=0;
 const castDirection=new THREE.Vector2();
 function applyGrowth(next,rebuild=false) {
   growth=next;
-  battleStats=attributes(profile,growth,items);
+  battleStats=attributes(profile,growth,bagView?.()??items);
   const hpGain=Math.max(0,battleStats.maxHp-profile.maxHp),mpGain=Math.max(0,battleStats.maxMp-profile.maxMp);
   profile.maxHp=battleStats.maxHp;
   profile.maxMp=battleStats.maxMp;
@@ -63,7 +63,15 @@ const upAxis = new THREE.Vector3(0,1,0);
 let auto = false, attackUntil = 0, basicUntil = 0;
 let dodgeUntil = 0, dodgeReady = 0, xp = 0, gold = 0;
 let multiplayer, networkAction=0, networkMotion='idle';
+import {progress as experience,award} from './native-levels.js';
+let exactXP=0;
+function earn(amount){
+  const previous=exactXP;
+  ({legacy:xp,total:exactXP}=award(xp,exactXP,Math.max(0,Math.round(amount))));
+  return exactXP-previous;
+}
 let crownRank=0,enterCity,gateRing,gatePrompt;
+const trainingGate={x:3665.61,z:-536.91};
 const gate={id:'keter-gate',name:'케테르 왕성 포탈',x:3705,z:-542};
 const inCity=()=>document.getElementById('crown-city')?.hidden===false;
 let playerId, items, saveEnabled = false, nextSaveAt = 0;
@@ -71,20 +79,19 @@ function saveProgress(replace=false) {
   if(inCity() || !saveEnabled || !player || !profile) return;
   const {x,y,z}=player.root.position;
   const written=writePlayer({id:playerId,name:profile.name,race:profile.race.id,job:profile.job.id,
-    position:{x,y,z,yaw},hp,mp,xp,gold,quest,items,skills:training,growth},replace);
+    position:{x,y,z,yaw},hp,mp,xp,gold,quest,items,skills:training,growth:{...growth,exactXP}},replace);
   if(!written) $('#save-status').textContent='이 브라우저에 진행 상태를 저장할 수 없습니다.';
 }
 function progressHud() {
   $('#heroRole').textContent=profile.race.name+' · '+profile.job.name+' · Lv. '+levelFor(xp)+(quest.chapter>=5?' · ['+TITLE+']':'');
   $('#heroXP').textContent=gold+' 골드';
   $('#heroLevel').textContent='Lv. '+levelFor(xp);
-  const level=levelFor(xp),base=50*(level-1)**2,next=50*level**2;
-  // Keep legacy save units for the server and existing characters.
-  const ratio=100*(xp-base)/(next-base);
+  const {level,have,need}=experience(xp,exactXP);
+  const ratio=need?100*have/need:100;
   const gauge=$('#exp-meter');
   gauge.style.setProperty('--xp',ratio+'%');
   gauge.setAttribute('aria-valuenow',ratio.toFixed(1));
-  $('#exp-label').textContent='Lv. '+level+' · 경험치 '+3*(xp-base)+' / '+3*(next-base)+' · '+ratio.toFixed(1)+'%';
+  $('#exp-label').textContent='Lv. '+level+' · 경험치 '+(need?have+' / '+need:'MAX')+' · '+ratio.toFixed(1)+'%';
 }
 function levelUp(){
   sound.play('level');
@@ -127,6 +134,7 @@ function visitField(goal) {
   if (!goal || respawnAt) return;
   if (atNpc(goal) && approach(world,player.root.position,goal.root.position)) {
     trail.stop(); stopAutoMove(); fieldGoal=null;
+    if(goal.trainer){renderSkillBook();toggleHudDialog($('#skill-book'));return}
     if (goal.guide) finishConversation(); else if (serviceFor(goal)) openField(goal);
     return;
   }
@@ -155,7 +163,7 @@ function networkEquipment(worn=[]) {
   return profile.job.id===2 && worn.some(id=>id===701||id===703) ? [...worn,9603] : worn;
 }
 function interactNearby() {
-  const here=world.actors.filter(npc=>(npc.guide||serviceFor(npc))&&atNpc(npc));
+  const here=world.actors.filter(npc=>(npc.guide||npc.trainer||serviceFor(npc))&&atNpc(npc));
   const npc=here.includes(target)?target:here.sort((a,b)=>distance(a,player.root.position)-distance(b,player.root.position))[0];
   if (npc) visitField(npc); else talk();
 }
@@ -193,7 +201,8 @@ function select(record) {
   targetMarker.visible = Boolean(target);
   if (!target) return;
   $('#targetName').textContent = target.name;
-  if (target.guide || serviceFor(target)) visitField(target);
+  if(target.guide||target.trainer||serviceFor(target))visitField(target);
+  else if(!target.hostile&&target.nativeId)say(target.name+' · 훈련은 숀돌레온 감독관에게 보고하세요.');
   $('#targetHp').style.width = (target.hostile ? 100 * target.hp / target.max : 100) + '%';
 }
 
@@ -248,10 +257,14 @@ function targetsFor(skill) {
     Math.abs(center.y-enemy.root.position.y)<3.5&&distance(center,enemy.root.position)<=skill.radius);
 }
 
+function skillColor(id){
+  return ({315:0x86ed44,325:0x65cfff,416:0x8afaff,520:0xe097ff,619:0x8940ff})[id]||[0,0xffac56,0xd388ff,0x8beab9,0xff6424,0xffdb82,0x8c75ff][Math.floor(id/100)];
+}
 function cast(skill,index,now,quiet=false) {
   if(!profile || !player || respawnAt || now<attackUntil || now<dodgeUntil || panelOpen())return false;
   if(index>=0&&!unlocked(skill)){if(!quiet)say('레벨 '+skill.level+'에 해금됩니다');return false;}
   if(now<(index<0?basicUntil:ends[index]) || (skill.duration&&buff))return false;
+  if(skill.restore&&hp>=profile.maxHp)return false;
   const victims=skill.damage?targetsFor(skill):[];
   if(skill.damage&&!victims.length){if(!quiet)say('사거리 안에 공격할 대상이 없습니다');return false;}
   if(mp<skill.cost){if(!quiet)say('마나가 부족합니다');return false;}
@@ -271,9 +284,13 @@ function cast(skill,index,now,quiet=false) {
     castMotion={start:now,until:now+([190,255,190,330][index]),push:[.65,.82,0,1.12][index],
       lift:[.08,.23,.09,.48][index],trailAt:now};
   }
+  if(skill.restore){
+    hp=Math.min(profile.maxHp,hp+skill.restore);
+    effects.burst(origin,1.7,'buff',0x73ffba);sound.play('buff');return true;
+  }
   if(skill.duration){
-    buff={name:skill.name,heal:skill.healOverTime,until:now+skill.duration*1000};
-    effects.burst(origin,1.55,'buff');
+    buff={name:skill.name,nativeId:skill.nativeId,until:now+skill.duration*1000};
+    effects.burst(origin,1.55,'buff',skillColor(skill.nativeId));
     sound.play('buff');
     return true;
   }
@@ -283,20 +300,20 @@ function cast(skill,index,now,quiet=false) {
   if(index>=0&&castMotion&&distance(goal,origin)>.01)castDirection.set(goal.x-origin.x,goal.z-origin.z).normalize();
   const center=skill.radius&&profile.job.id<2?origin:goal;
   const type=skill.stagger?'ultimate':skill.radius?'area':'hit';
-  effects.burst(center,skill.radius,type);
+  effects.burst(center,skill.radius,type,skill.nativeId?skillColor(skill.nativeId):undefined);
+  if(index>=0)effects.cast(origin,center,skill.nativeId,skillColor(skill.nativeId));
   const texture=profile.job.id<2?'blade':profile.job.id===2?'arrow':'magic';
   sound.play(texture);
   if(skill.radius)sound.play(type);
   const trainingBonus=items?.some(item=>item.id===910009&&item.count>0) ? 4 : 0;
-  const gearBonus=items?.some(item=>item.id===910003&&item.equipped) ? 6 :
-    items?.some(item=>item.id===910008&&item.equipped) ? 3 :
-    items?.some(item=>item.id===501&&item.equipped) ? 2 : 0;
+  const gearBonus=profile.job.id<3?battleStats.weapon:battleStats.focus;
   let impact=0;
   for(const enemy of victims){
+    if(skill.dot)enemy.affliction={until:now+skill.dot*1000,next:now+1000,power:Math.ceil(skill.damage*.15)};
     if(skill.stagger) enemy.staggerUntil=now+skill.stagger*1000;
-    const critical=Math.random()<battleStats.critical+(buff&&!buff.heal?.18:0);
+    const critical=Math.random()<battleStats.critical+([217,329].includes(buff?.nativeId) ? .18 : 0);
     impact=Math.max(impact,critical?2:1);
-    damage(enemy,Math.round((skill.damage+trainingBonus+gearBonus+crownRank*3+(profile.job.id<3?battleStats.physical:battleStats.magic))*(buff&&!buff.heal?1.22:1)*(critical?battleStats.critDamage:1)*battleStats.guildAttack),critical);
+    damage(enemy,Math.round((skill.damage+trainingBonus+gearBonus+crownRank*3+(profile.job.id<3?battleStats.physical:battleStats.magic))*(buff?.nativeId===630?1.22:1)*(critical?battleStats.critDamage:1)*battleStats.guildAttack),critical);
   }
   if (impact) sound.play(impact===2?'critical':'impact',texture);
   if(selected && !selected.defeated) select(selected);
@@ -328,7 +345,7 @@ function renderSkillBook(){
     const header=document.createElement('strong');
     header.textContent=skill.icon+' '+skill.name+' · '+(unlocked(skill)?'등급 '+skill.rank:'잠김');
     const detail=document.createElement('p');
-    detail.textContent='필요 Lv. '+skill.level+' · 마나 '+skill.cost+' · 재사용 '+skill.cooldown+'초 · '+description(skill);
+    detail.textContent=skill.source+' · '+skill.range+'m · 필요 Lv. '+skill.level+' · 마나 '+skill.cost+' · 재사용 '+skill.cooldown+'초 · '+description(skill);
     const improve=document.createElement('button');
     improve.type='button';improve.textContent='강화';improve.disabled=!unlocked(skill)||!training.points||skill.rank>=5;
     improve.onclick=()=>{training.ranks[skill.id]++;training=skillState(training,level);updateSkillSlots();renderSkillBook();saveProgress();};
@@ -387,8 +404,8 @@ function autoHunt(now) {
   const priorities=[2,1,3,0];
   for(const id of priorities){
     const skill=currentSkill(id);
-    if(skill.healOverTime&&hp>=profile.maxHp*.8)continue;
-    if(skill.stagger&&targetsFor(skill).length<2&&!enemy.boss)continue;
+    if(skill.restore&&hp>=profile.maxHp*.8)continue;
+    if(skill.radius&&skill.stagger&&targetsFor(skill).length<2&&!enemy.boss)continue;
     if(cast(skill,id,now,true))return;
   }
   basicAttack(now,true);
@@ -563,8 +580,8 @@ function walk(dt,now) {
   if (now<dodgeUntil) input.copy(dodgeDirection).multiplyScalar(11);
   else if(routeAim.lengthSq()) input.copy(routeAim).multiplyScalar(6.6);
   else if(combatAim.lengthSq()) input.copy(combatAim).multiplyScalar(6.6);
-  if (buff&&!buff.heal&&now>=dodgeUntil) input.multiplyScalar(1.18);
-  if (riding&&now>=dodgeUntil) input.multiplyScalar(1.58);
+  // Movement speed is supplied by the mount.
+  if (riding&&now>=dodgeUntil) input.multiplyScalar(1.5);
   if(castMotion&&now<castMotion.until&&now>=dodgeUntil){
     const fraction=(now-castMotion.start)/(castMotion.until-castMotion.start);
     input.addScaledVector(castDirection,castMotion.push*7*(1-fraction));
@@ -661,6 +678,8 @@ function incoming(amount,now,magic=false) {
     floating.show('회피',()=>player.root.position,'evade');
     return;
   }
+  if(buff?.nativeId===115)amount*=.8;
+  if(buff?.nativeId===427){const absorbed=Math.min(Math.floor(mp),Math.ceil(amount*.4));mp-=absorbed;amount-=absorbed}
   const applied=Math.max(1,amount-(magic?battleStats.resist:battleStats.defense));
   hp=Math.max(0,hp-applied);
   floating.show('−'+applied,()=>player.root.position,'taken');
@@ -702,6 +721,9 @@ function enemies(dt,now) {
     enemy.motion.update(dt,enemy.speed ?? 0);
     if(enemy.flash)enemy.flash.value=Math.max(0,(enemy.flashUntil-now)/155)||0;
     enemy.speed=0;
+    const dot=enemy.affliction;
+    if(dot && (enemy.defeated||now>dot.until||respawnAt))enemy.affliction=null;
+    else if(dot && now>=dot.next){dot.next+=1000;damage(enemy,dot.power)}
     if (!profile || !enemy.hostile || enemy.practice || enemy.defeated || respawnAt) continue;
     if((enemy.staggerUntil??0)>performance.now())continue;
     const p = enemy.root.position, goal = player.root.position;
@@ -813,8 +835,7 @@ function claimChapter() {
   quest=questState({chapter:quest.chapter+1,phase:'available',contract:quest.contract});
   if(quest.phase==='complete')setTimeout(()=>say('지도에서 케테르 왕성으로 이동해 경비대장에게 보고하세요'),2200);
   const before=levelFor(xp);
-  const earned=Math.max(1,Math.round(chapter.xp*battleStats.guildXp/3));
-    xp+=earned;
+  const earned=earn(chapter.xp*battleStats.guildXp);
   if(growth.guild)growth.guild.xp+=16;
   sound.play('quest');
   if(levelFor(xp)>before)levelUp();
@@ -823,7 +844,7 @@ function claimChapter() {
   progressHud();
   refreshQuest();
   saveProgress();
-  const notice=chapter.title+' 완료 · 경험치 +'+(earned*3)+(chapter.gold?' · 골드 +'+chapter.gold:'');
+  const notice=chapter.title+' 완료 · 경험치 +'+earned+(chapter.gold?' · 골드 +'+chapter.gold:'');
   chat?.system(notice);
   say(notice);
   if(chapters[quest.chapter]) startGuide();
@@ -877,8 +898,8 @@ function damage(record, amount, critical=false) {
       const gain=Math.round((record.xp??(5+(record.level||1)*3))*battleStats.guildXp);
       if(growth.guild)growth.guild.xp+=8;
       const before=levelFor(xp);
-      const earned=Math.max(1,Math.round(gain/3));
-  xp+=earned;
+      const earned=earn(gain);
+      // earn updates both the chart total and the server save value.
       if(levelFor(xp)>before)levelUp();
       gold+=2+(record.level||1)+(growth.wearing.pet?2:0);
       progressHud();
@@ -889,7 +910,7 @@ function damage(record, amount, critical=false) {
       if(recordObjective(record)) drops.push({...rewardItem(910007,profile.job.id),count:1});
       document.dispatchEvent(new CustomEvent('frontier-loot',{detail:drops}));
       saveProgress();
-      const notice=record.name+' 처치 · 경험치 +'+(earned*3)+(growth.wearing.pet?' · 펫이 전리품 2개 회수':' · 전리품 +1');
+      const notice=record.name+' 처치 · 경험치 +'+earned+(growth.wearing.pet?' · 펫이 전리품 2개 회수':' · 전리품 +1');
       chat?.system(notice);
     }
   } else {
@@ -924,6 +945,10 @@ function minimap() {
     ctx.beginPath();
     ctx.arc(x, y, r.guide ? 4 : 2.6, 0, Math.PI * 2);
     ctx.fill();
+  }
+  for(const point of [gate,trainingGate]){
+    ctx.strokeStyle='#61faff';ctx.lineWidth=2;ctx.beginPath();
+    ctx.arc(center+(point.x-p.x)*scale,center+(point.z-p.z)*scale,4,0,Math.PI*2);ctx.stroke();
   }
   ctx.save();
   ctx.translate(center, center);
@@ -1067,7 +1092,7 @@ function frame(now) {
   effects.trace(castMotion ? player.equipment?.find(x=>!x.name.includes("quiver")) : null);
   mp = Math.min(profile.maxMp, mp + dt * 1.35);
   if(buff&&now>=buff.until)buff=null;
-  if(!respawnAt)hp=Math.min(profile.maxHp,hp+((buff?.heal?3:0)+battleStats.regen)*dt);
+  if(!respawnAt)hp=Math.min(profile.maxHp,hp+battleStats.regen*dt);
   if (target && (!target.root || target.defeated)) select(null);
   if (target) {
     targetMarker.position.copy(target.root.position);
@@ -1088,7 +1113,7 @@ function frame(now) {
       if(fieldGoal){
         const goal=fieldGoal;fieldGoal=null;
         if(goal===gate){enterCity();return}
-        if(goal.guide || serviceFor(goal)) visitField(goal);
+        if(goal.guide || goal.trainer || serviceFor(goal)) visitField(goal);
         else if(goal.hostile && goal.root && !goal.defeated) select(goal);
         else say(goal.name+' 도착');
       } else if(routeToGuide) finishConversation();
@@ -1096,7 +1121,7 @@ function frame(now) {
     },radius,autoMove);
   }
   if(inCity()){requestAnimationFrame(frame);return}
-  gatePrompt.hidden=distance(p,gate)>5;
+  gatePrompt.hidden=Math.min(distance(p,gate),distance(p,trainingGate))>5;
   gateRing.material.opacity=.74+.22*Math.sin(now*.004);
   const amplitude=Math.max(0,(shakeUntil-now)/190)*.049;
   shakes.copy(impactAxis).multiplyScalar(Math.sin(now*.12)*amplitude);
@@ -1127,6 +1152,7 @@ export async function enterVillage(selected, model, progress, saved=null) {
   hp = saved?.hp>0 ? Math.min(saved.hp,profile.maxHp) : profile.maxHp;
   mp = saved?.mp==null ? profile.maxMp : Math.min(saved.mp,profile.maxMp);
   xp=saved?.xp ?? 0;
+  exactXP=experience(xp,saved?.growth?.exactXP).total;
   training=skillState(saved?.skills,levelFor(xp));
   gold=saved?.gold ?? 0;
   playerId=saved?.id ?? globalThis.crypto?.randomUUID?.() ?? Date.now().toString(36)+'-'+Math.random().toString(36).slice(2);
@@ -1171,7 +1197,7 @@ export async function enterVillage(selected, model, progress, saved=null) {
     bindBelt();
   openField=fieldPanel({read:()=>({position:player.root.position,people:world.records,gold,items:bagView?.()||items,job:profile.job.id,contract:quest.contract}),go:visitField,exchange:fieldTrade,contractAction:fieldContract});
     applyGrowth(growth);
-    progressionPanels({profile,avatar:model,actor:player,read:()=>growth,level:()=>levelFor(xp),items:()=>items,
+    progressionPanels({profile,avatar:model,actor:player,read:()=>growth,level:()=>levelFor(xp),items:()=>bagView?.()??items,
       write:state=>{applyGrowth(state,true);saveProgress();},notify:say,toggleMount});
     player.root.rotation.y = yaw + Math.PI;
     const spawn=saved?.hp===0 ? null : saved?.position;
@@ -1213,9 +1239,11 @@ export async function enterVillage(selected, model, progress, saved=null) {
   gateRing.position.set(gate.x,world.ground(gate.x,gate.z)+.18,gate.z);
   const arch=new THREE.Mesh(new THREE.TorusGeometry(1.55,.12,12,48),gateRing.material);
   arch.position.copy(gateRing.position);arch.position.y+=1.45;arch.rotation.y=Math.PI/2;scene.add(arch);
+  const portal=arch.clone();portal.position.set(trainingGate.x,world.ground(trainingGate.x,trainingGate.z)+1.6,trainingGate.z);
+  portal.rotation.y=0;scene.add(portal);
   gatePrompt=document.createElement('button');gatePrompt.hidden=true;gatePrompt.textContent='케테르 왕성 · 포탈 입장';
   gatePrompt.style.cssText='position:absolute;bottom:26%;left:50%;transform:translateX(-50%);z-index:8;padding:12px;color:#aaffff;background:#112d40eb;pointer-events:auto';
-  gatePrompt.onclick=()=>{if(distance(player.root.position,gate)<=5)enterCity()};$('#play-screen').append(gatePrompt);
+  gatePrompt.onclick=()=>{if(Math.min(distance(player.root.position,gate),distance(player.root.position,trainingGate))<=5)enterCity()};$('#play-screen').append(gatePrompt);
   enterCity=capital(playerId,()=>quest.phase==='complete',rank=>{crownRank=rank},()=>{
       keys.clear();resetStick();setAuto(false);stopAutoMove();trail.stop();select(null);
     velocity.set(0,0);saveProgress();
