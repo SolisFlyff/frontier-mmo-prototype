@@ -212,7 +212,7 @@ resume.addEventListener('click',async()=>{
   try {
     const profile=buildProfile(saved.name,races[saved.race],classes[saved.job]);
     const [avatar,game]=await Promise.all([
-      loadModel(profile.race.model),import('./village-game.js?v=hunt3'),
+      loadModel(profile.race.model),import('./village-game.js?v=gate1'),
     ]);
     selectPlayer(saved);
     await game.enterVillage(profile,avatar,message=>{notice.textContent=message;},saved);
@@ -267,7 +267,7 @@ form.addEventListener('submit', async event => {
   form.setAttribute('aria-busy', 'true');
   status.textContent = '마을 입장을 준비하는 중';
   try {
-    const { enterVillage } = await import('./village-game.js?v=hunt3');
+    const { enterVillage } = await import('./village-game.js?v=gate1');
     await enterVillage(profile, model, message => { status.textContent = message; });
     preview.dispose();
     preview = null;

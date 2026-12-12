@@ -11,7 +11,7 @@ import { description, power, skillState } from './frontier-skills.js?v=accounts1
 import { capital } from './crown-city.js';
 import * as THREE from 'three';
 import { fieldPanel, serviceFor, countWatcher, quote, fieldDrop } from './frontier-field.js?v=hunt3';
-import { QuestTrail, updateNameplates } from './village-navigation.js?v=hunt3';
+import { QuestTrail, updateNameplates, approach, stride, stepLimit } from './village-navigation.js?v=gate1';
 import { World, START } from './village-world.js?v=hunt3';
 import { attachEquipment, loadEquipment, showInventory } from './village-equipment.js?v=hunt3';
 
@@ -122,7 +122,7 @@ function atNpc(npc) {
 }
 function visitField(goal) {
   if (!goal || respawnAt) return;
-  if (atNpc(goal)) {
+  if (atNpc(goal) && approach(world,player.root.position,goal.root.position)) {
     trail.stop(); stopAutoMove(); fieldGoal=null;
     if (goal.guide) finishConversation(); else if (serviceFor(goal)) openField(goal);
     return;
@@ -566,8 +566,10 @@ function walk(dt,now) {
     const fraction=(now-castMotion.start)/(castMotion.until-castMotion.start);
     input.addScaledVector(castDirection,castMotion.push*7*(1-fraction));
   }
-  velocity.lerp(input,1-Math.exp(-(now<dodgeUntil?35:16)*dt));
-  if (velocity.lengthSq() < 0.08) {
+  const steering=autoMove && now>=dodgeUntil;
+  if(steering) velocity.copy(routeAim).multiplyScalar(Math.min(input.length(),trail.remaining/dt || 0));
+  else velocity.lerp(input,1-Math.exp(-(now<dodgeUntil?35:16)*dt));
+  if (velocity.lengthSq() < (steering ? 1e-10 : 0.08)) {
     player.motion.play('idle');
     return;
   }
@@ -575,8 +577,14 @@ function walk(dt,now) {
   const previousX = p.x, previousZ = p.z;
   const x = previousX + velocity.x * dt, z = previousZ + velocity.y * dt;
   const limit = Math.max(0.24, dt * 11);
-  if (moveOnGround(p, x, z, limit) || moveOnGround(p, x, p.z, limit) ||
-      moveOnGround(p, p.x, z, limit)) {
+  if(steering){
+    const count=Math.ceil(velocity.length()*dt/stride);
+    for(let i=1;i<=count;i++){
+      if(!moveOnGround(p,previousX+(x-previousX)*i/count,previousZ+(z-previousZ)*i/count,stepLimit))break;
+    }
+  }
+  if (steering ? p.x!==previousX || p.z!==previousZ :
+      moveOnGround(p,x,z,limit)||moveOnGround(p,x,p.z,limit)||moveOnGround(p,p.x,z,limit)) {
     face(player.root,p.x-previousX,p.z-previousZ,dt);
     player.motion.play(velocity.lengthSq() > 19 ? 'run' : 'walk');
   }
@@ -913,14 +921,14 @@ function driveQuest(position,now){
   if(!autoMove)return;
   trail.direction(position,routeAim);
   if(!routeWatch || distance(position,routeWatch.position)>.65){
-    routeWatch={position:position.clone(),since:now,retried:routeWatch?.retried??false};
-  }else if(now-routeWatch.since>1800){
-    if(routeWatch.retried){
+    routeWatch={position:position.clone(),since:now,attempt:0};
+  }else if(now-routeWatch.since>1250){
+    if(routeWatch.attempt>=2){
       stopAutoMove();
       say('자동 이동 경로가 막혔습니다. 위치를 옮긴 뒤 다시 시도하세요.');
     }else{
-      trail.start(trail.target);
-      routeWatch={position:position.clone(),since:now,retried:true};
+      trail.start(trail.target,routeWatch.attempt+1);
+      routeWatch={position:position.clone(),since:now,attempt:routeWatch.attempt+1};
     }
   }
 }

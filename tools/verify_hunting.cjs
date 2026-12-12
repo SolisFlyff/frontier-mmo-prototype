@@ -86,7 +86,7 @@ async function browserScenario() {
       for(const name of expected[job]) check(parts.some(p=>p.name===name),'job '+job+' missing '+name);
       if(job===2)check(parts.find(p=>p.name==='small-bow').bone===126,'left hand socket');
     }
-    const {QuestTrail}=await import('./village-navigation.js?v=hunt3');
+    const {QuestTrail}=await import('./village-navigation.js?v=gate1');
     const {destinations}=await import('./frontier-field.js?v=hunt3');
     const {Scene,Vector3}=await import('three');
     const probe=new QuestTrail(new Scene());
@@ -95,6 +95,22 @@ async function browserScenario() {
       probe.start(goal);probe.update(field,start,1,()=>{},4,true);
       check(probe.points.length>1,'no walkable route from village to '+goal.id);
     }
+    // Start within conversation range, but behind a wall. The only opening
+    // is too narrow and offset for the coarse grid.
+    const wall=(lo,hi)=>({min:{x:-.2,y:-1,z:lo},max:{x:.2,y:3,z:hi}});
+    const terrain=(x,z)=>Math.abs(x)<=8 && Math.abs(z)<=8 ? 0 : undefined;
+    const courtyard={obstacles:[wall(-9,3.6),wall(4.4,9)],ground:terrain};
+    const origin=new Vector3(-1.5,0,0), gateGoal=new Vector3(1.5,0,0);
+    const premature=()=>{throw Error('arrival through wall')};
+    probe.start(gateGoal);
+    probe.update(courtyard,origin,1,premature,4,true);
+    probe.update(courtyard,origin,501,premature,4,true);
+    check(probe.points.some(p=>p.z>=3.88 && p.z<=4.12),'missed narrow gate');
+    check(probe.points.at(-1).x>.48,'stopped on wrong side of gate');
+    probe.start(gateGoal);
+    probe.update({obstacles:[],ground:(x,z)=>Math.abs(x)<.3 && z<3 ? 1 : terrain(x,z)},origin,1,premature,1,true);
+    check(probe.points.some(p=>p.z>=3),'cut across raised terrain');
+    await note('wall, narrow gate retry and terrain detour verified');
     probe.stop();
     const left=$('#joy').getBoundingClientRect(), right=$('#skills').getBoundingClientRect();
     check(left.width>=60 && right.left>left.right,'landscape control overlap');
