@@ -4,11 +4,13 @@ const position = new THREE.Vector3();
 const projected = new THREE.Vector3();
 const plates = new Map();
 
-export function updateNameplates(world, camera, layer, phase) {
+export function updateNameplates(world, camera, layer, phase, contractPhase) {
   camera.updateMatrixWorld();
   const active = new Set();
-  for (const actor of world.actors) {
-    if (!actor.root || actor.defeated) continue;
+  const occupied=[];
+  const halfX=46/Math.max(1,layer.clientWidth),halfY=16/Math.max(1,layer.clientHeight);
+  for (const actor of [...world.actors,...world.distant]) {
+    if (actor.defeated) continue;
     active.add(actor);
     let plate = plates.get(actor);
     if (!plate) {
@@ -23,14 +25,19 @@ export function updateNameplates(world, camera, layer, phase) {
       layer.append(plate);
       plates.set(actor, plate);
     }
-    const height = actor.hostile ? 2.04 : 2.10;
-    position.copy(actor.root.position);
+    const far=!actor.root;
+    plate.classList.toggle('distant',far);
+    const height = actor.boss ? 3.4 : actor.hostile ? 2.04 : 2.10;
+    position.copy(actor.root?.position??actor.previewPosition);
     position.y += height;
     projected.copy(position).project(camera);
     plate.hidden = projected.z < -1 || projected.z > 1 || Math.abs(projected.x)>1 || Math.abs(projected.y)>1;
+    if (!plate.hidden && far && occupied.some(([x,y])=>Math.abs(x-projected.x)<halfX*2 && Math.abs(y-projected.y)<halfY*2)) plate.hidden=true;
     if (!plate.hidden) {
-      plate.firstChild.textContent=actor.guide && phase!=='complete' ? (phase==='available'?'!':'?') : '';
-      plate.firstChild.dataset.phase=phase;
+      occupied.push([projected.x,projected.y]);
+      const markerPhase=actor.guide?phase:actor.id==='aran'?contractPhase:'';
+      plate.firstChild.textContent=markerPhase==='available'?'!':markerPhase==='ready'?'?':'';
+      plate.firstChild.dataset.phase=markerPhase;
       plate.style.left = (projected.x*50+50)+'%';
       plate.style.top = (50-projected.y*50)+'%';
       plate.style.zIndex = String(1000-Math.floor(position.distanceTo(camera.position)));

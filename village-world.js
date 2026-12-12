@@ -141,6 +141,36 @@ export function rig(gltf, height = 1.85, tint = null) {
   return { root, visual, mixer, motion, flash, disposeStyle:()=>{for(const material of materials.values())material.dispose();} };
 }
 
+// Bake one idle pose per species. Distant herds share geometry, textures and draw calls.
+function makeDistantBatch(gltf, capacity) {
+  const template = rig(gltf, 1.8);
+  template.root.updateMatrixWorld(true);
+  const batches = [];
+  const point = new THREE.Vector3();
+  template.visual.traverseVisible(mesh => {
+    if (!mesh.isMesh) return;
+    mesh.skeleton?.update();
+    const geometry = mesh.geometry.clone();
+    const positions = geometry.getAttribute('position');
+    for (let i = 0; i < positions.count; i++) {
+      mesh.getVertexPosition(i, point).applyMatrix4(mesh.matrixWorld);
+      positions.setXYZ(i, point.x, point.y, point.z);
+    }
+    geometry.deleteAttribute('skinIndex');
+    geometry.deleteAttribute('skinWeight');
+    geometry.morphAttributes = {};
+    geometry.computeVertexNormals();
+    geometry.computeBoundingSphere();
+    const batch = new THREE.InstancedMesh(geometry, mesh.material, capacity);
+    batch.count = 0;
+    batch.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    batch.userData.spawns = [];
+    batches.push(batch);
+  });
+  template.mixer.stopAllAction();
+  return batches;
+}
+
 export class World {
   constructor(scene) {
     this.scene = scene;
@@ -148,6 +178,9 @@ export class World {
     this.actors = [];
     this.obstacles = [];
     this.fieldStarted = false;
+    this.distant = [];
+    this.batches = [];
+    this.placement = new THREE.Object3D();
   }
 
   async initialize(progress) {
@@ -158,13 +191,15 @@ export class World {
       loadModel('public/quality/actors/Monster_1008518.glb'),
       loadModel('public/quality/actors/Monster_1008522.glb'),
       loadModel('public/quality/actors/Monster_1008523.glb'),
-      resource('public/village/people.json?v=story1', 'json'),
-      resource('public/village/monsters.json?v=story1', 'json'),
+      resource('public/village/people.json?v=hunt3', 'json'),
+      resource('public/village/monsters.json?v=hunt3', 'json'),
       this.loadTile(),
     ]);
     this.characters = [npcA, npcB];
     this.monsters = [monsterA, monsterB, monsterC];
-    this.records = [...spawns,...monsters].filter(record=>this.ground(record.x,record.z)!==undefined);
+    this.records = [...spawns, ...monsters];
+    this.batches = this.monsters.map(model => makeDistantBatch(model, Math.max(1,monsters.length)));
+    for (const batch of this.batches.flat()) this.scene.add(batch);
     progress('마을 건물과 배치물을 불러오는 중');
     await this.loadProps();
   }
@@ -260,14 +295,14 @@ export class World {
 
   updateActors(position, target) {
     const near = this.records
-      .filter(r => !r.defeated && Math.hypot(r.x - position.x, r.z - position.z) < 76 &&
+      .filter(r => !r.defeated && Math.hypot(r.x - position.x, r.z - position.z) < (r.root ? 96 : 88) &&
         this.ground(r.x, r.z) !== undefined)
       .sort((a, b) => Math.hypot(a.x - position.x, a.z - position.z) - Math.hypot(b.x - position.x, b.z - position.z));
     const visible = new Set([...near.filter(r => r.hostile).slice(0, 15), ...near.filter(r => !r.hostile).slice(0, 10)]);
     for (const record of this.actors) {
       if (record.defeated && record.root && record.removeAt > performance.now()) visible.add(record);
     }
-    if (target?.root && !target.defeated && Math.hypot(target.x - position.x, target.z - position.z) < 85) visible.add(target);
+    if (target?.root && !target.defeated && Math.hypot(target.x - position.x, target.z - position.z) < 105) visible.add(target);
     for (const record of this.actors) {
       if (visible.has(record)) continue;
       record.x = record.root.position.x;
@@ -290,5 +325,33 @@ export class World {
       record.cool = 0;
     }
     this.actors = [...visible];
+    this.distant = [];
+    for (const group of this.batches) for (const mesh of group) {
+      mesh.count = 0;
+      mesh.userData.spawns.length = 0;
+    }
+    for (const record of this.records) {
+      if (!record.hostile || record.defeated || visible.has(record)) continue;
+      if (Math.hypot(record.x-position.x, record.z-position.z) > 220) continue;
+      const y = this.ground(record.x,record.z);
+      if (y === undefined) continue;
+      record.previewPosition ??= new THREE.Vector3();
+      record.previewPosition.set(record.x,y,record.z);
+      this.distant.push(record);
+      this.placement.position.copy(record.previewPosition);
+      this.placement.rotation.y = -(record.direction || 0);
+      this.placement.scale.setScalar(record.boss ? 3.1/1.8 : 1);
+      this.placement.updateMatrix();
+      for (const mesh of this.batches[record.variant % this.batches.length]) {
+        mesh.setMatrixAt(mesh.count++,this.placement.matrix);
+        mesh.userData.spawns.push(record);
+      }
+    }
+    for (const group of this.batches) for (const mesh of group) {
+      mesh.visible = mesh.count > 0;
+      if (!mesh.visible) continue;
+      mesh.instanceMatrix.needsUpdate = true;
+      mesh.computeBoundingSphere();
+    }
   }
 }

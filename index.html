@@ -6,11 +6,11 @@
   <link rel="manifest" href="./manifest.json">
   <link rel="icon" href="data:,">
   <title>Frontier — 황혼 평원</title>
-  <link rel="stylesheet" href="./village.css?v=accounts1">
+  <link rel="stylesheet" href="./village.css?v=hunt3">
   <script type="importmap">{"imports":{"three":"./vendor/three.module.js"}}</script>
   <script type="module">
     const guest = document.getElementById('guest');
-    import('./character-creation.js?v=accounts1').then(() => { guest.disabled = false; }).catch(error => {
+    import('./character-creation.js?v=hunt3').then(() => { guest.disabled = false; }).catch(error => {
       console.error(error);
       document.getElementById('title-status').textContent = '게임 모듈을 불러오지 못했습니다. 다시 시도해 주세요.';
       guest.disabled = false;
@@ -92,10 +92,10 @@
         <span id="exp-label"></span>
       </div>
       <div class="hud-identity">
-        <section class="map-panel" aria-label="미니맵">
+        <button type="button" class="map-panel" id="field-map" title="사냥터 지도 (M)" aria-label="사냥터 지도 열기">
           <canvas id="minimap" width="148" height="148" aria-label="현재 위치와 주변 NPC"></canvas>
           <strong id="region-name">여명의 요새</strong><small id="map-marker"></small>
-        </section>
+        </button>
         <section class="vitals" aria-label="캐릭터 상태">
           <div class="name-row"><b id="heroName"></b><span id="heroLevel"></span></div>
           <span id="heroRole" class="visually-hidden"></span><span id="heroXP" class="visually-hidden"></span>
@@ -118,6 +118,10 @@
         <button id="quest-guide" type="button"><span id="quest-title">황혼의 부름</span><span id="quest-distance"></span></button>
         <p id="questText" aria-live="polite"></p><button id="talk" type="button" title="대화 (E)" aria-label="대화">E</button>
       </aside>
+      <dialog id="field-dialog" class="progress-modal" aria-labelledby="field-heading">
+        <form method="dialog" class="inventory-heading"><h2 id="field-heading">황혼 평원 지도</h2><button aria-label="닫기">닫기</button></form>
+        <p id="field-summary"></p><ul id="field-choices"></ul><p role="status" id="field-feedback"></p>
+      </dialog>
       <dialog id="stats-dialog" class="progress-modal" aria-labelledby="stats-heading">
         <form method="dialog" class="inventory-heading"><h2 id="stats-heading">개척자 상태창</h2><button>닫기</button></form>
         <div class="progress-layout"><div id="stats-preview" class="progress-preview"></div>

@@ -158,7 +158,7 @@
     "species": "boar",
     "name": "붉은갈기 멧돼지",
     "variant": 2,
-    "x": 3729.0,
+    "x": 3729,
     "z": -618.36,
     "max": 68,
     "level": 3,
@@ -224,8 +224,8 @@
     "species": "watcher",
     "name": "잿빛 성소 감시자",
     "variant": 1,
-    "x": 3788.99,
-    "z": -562.43,
+    "x": 3785,
+    "z": -570,
     "max": 78,
     "level": 4,
     "hostile": true
@@ -307,5 +307,49 @@
     "level": 8,
     "hostile": true,
     "boss": true
+  },
+  {
+    "id": "ridge-1",
+    "species": "watcher",
+    "name": "잿빛 성소 감시자",
+    "variant": 1,
+    "x": 3806,
+    "z": -581,
+    "max": 78,
+    "level": 4,
+    "hostile": true
+  },
+  {
+    "id": "ridge-2",
+    "species": "watcher",
+    "name": "잿빛 성소 감시자",
+    "variant": 1,
+    "x": 3820,
+    "z": -592,
+    "max": 78,
+    "level": 4,
+    "hostile": true
+  },
+  {
+    "id": "ridge-3",
+    "species": "watcher",
+    "name": "잿빛 성소 감시자",
+    "variant": 1,
+    "x": 3834,
+    "z": -583,
+    "max": 78,
+    "level": 4,
+    "hostile": true
+  },
+  {
+    "id": "ridge-4",
+    "species": "watcher",
+    "name": "잿빛 성소 감시자",
+    "variant": 1,
+    "x": 3844,
+    "z": -602,
+    "max": 78,
+    "level": 4,
+    "hostile": true
   }
 ]

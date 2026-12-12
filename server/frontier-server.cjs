@@ -18,7 +18,7 @@ const digest=token=>typeof token==='string'&&/^[a-f0-9]{64}$/.test(token)
 const slots={mount:'dusk-runner',pet:'spark-fox',wings:'dawn-fan',weapon:'tide-glow',costume:'ember-mantle'};
 const looks=data=>Object.fromEntries(Object.entries(slots).filter(([slot,id])=>data?.[slot]===id));
 const identity=p=>p&&typeof p.name==='string'&&names.test(p.name)&&validInt(p.race,0,2)&&validInt(p.job,0,5);
-const gear=data=>Array.isArray(data)?[...new Set(data.filter(id=>[9601,9602,9603,9604,9605,501].includes(id)))]:[];
+const gear=data=>Array.isArray(data)?[...new Set(data.filter(id=>[9601,9602,9603,9604,9605,501,701,703].includes(id)))]:[];
 
 function snapshot(data){
   if(!identity(data)||data.version!==1||typeof data.id!=='string'||!data.id.length||data.id.length>80||

@@ -1,7 +1,7 @@
-import {connectWorld} from './multiplayer.js?v=accounts1';
+import {connectWorld} from './multiplayer.js?v=hunt3';
 import { toggleHudDialog } from './hud-dialogs.js?v=accounts1';
 import { advancement, attributes } from './frontier-progression.js?v=accounts1';
-import { progressionPanels } from './progression-panels.js?v=accounts1';
+import { progressionPanels } from './progression-panels.js?v=hunt3';
 import { vanity } from './frontier-vanity.js?v=accounts1';
 import { floatingText, setupChat } from './battleHud.js?v=accounts1';
 import { makePipeline } from './village-render.js?v=accounts1';
@@ -9,12 +9,13 @@ import { combatEffects } from './combatEffects.js?v=accounts1';
 import { sound } from './soundManager.js?v=accounts1';
 import { description, power, skillState } from './frontier-skills.js?v=accounts1';
 import * as THREE from 'three';
-import { QuestTrail, updateNameplates } from './village-navigation.js?v=accounts1';
-import { World, START } from './village-world.js?v=accounts1';
-import { attachEquipment, loadEquipment, showInventory } from './village-equipment.js?v=accounts1';
+import { fieldPanel, serviceFor, countWatcher, quote, fieldDrop } from './frontier-field.js?v=hunt3';
+import { QuestTrail, updateNameplates } from './village-navigation.js?v=hunt3';
+import { World, START } from './village-world.js?v=hunt3';
+import { attachEquipment, loadEquipment, showInventory } from './village-equipment.js?v=hunt3';
 
-import { BASTION, chapters, GUIDE_NAME, questState, rewardItem, SANCTUARY, TITLE } from './frontier-quests.js?v=accounts1';
-import { levelFor, writePlayer } from './saveManager.js?v=accounts1';
+import { BASTION, chapters, GUIDE_NAME, questState, rewardItem, SANCTUARY, TITLE } from './frontier-quests.js?v=hunt3';
+import { levelFor, writePlayer } from './saveManager.js?v=hunt3';
 
 const $ = selector => document.querySelector(selector);
 let scene, targetMarker;
@@ -51,7 +52,7 @@ function toggleMount(){
 }
 const unlocked=skill=>levelFor(xp)>=skill.level;
 const currentSkill=id=>power(skills[id],training.ranks[id]);
-const panelOpen=()=>['inventory','quest-dialog','skill-book','audio-settings','stats-dialog','guild-dialog','shop-dialog'].some(id=>$('#'+id).open);
+const panelOpen=()=>['inventory','quest-dialog','skill-book','audio-settings','stats-dialog','guild-dialog','shop-dialog','field-dialog'].some(id=>$('#'+id).open);
 const slots = [...document.querySelectorAll('.skill')];
 const ends = [0, 0, 0, 0];
 const combatAim = new THREE.Vector2();
@@ -112,6 +113,47 @@ let player, renderer, sun, target, stickPointer, drag, layoutTimer;
 let yaw = -1.28, pitch = 0.38, hp, mp, last = 0, notifyUntil = 0;
 let quest=questState(null), talkAction=null, routeToGuide=false;
 let autoMove=false, questHunt=null, routeWatch=null;
+let fieldGoal=null, openField, tradeInventory;
+
+function atNpc(npc) {
+  return !respawnAt && !npc?.hostile && npc?.root && distance(npc.root.position,player.root.position)<=6;
+}
+function visitField(goal) {
+  if (!goal || respawnAt) return;
+  if (atNpc(goal)) {
+    trail.stop(); stopAutoMove(); fieldGoal=null;
+    if (goal.guide) finishConversation(); else if (serviceFor(goal)) openField(goal);
+    return;
+  }
+  routeToGuide=false; fieldGoal=goal;
+  setAuto(false); trail.start(goal); autoMove=true; routeWatch=null;
+  $('#auto-move-status').hidden=false;
+}
+function fieldTrade(npc,id) {
+  if (!atNpc(npc) || !tradeInventory) return '상인에게 가까이 이동하세요.';
+  const offer=quote(npc.id,id,gold,items,profile.job.id);
+  if (!offer) return '소지금과 보유 수량을 확인하세요.';
+  if (!tradeInventory(id,offer.count,()=>{gold+=offer.gold;})) return '거래할 수 없습니다.';
+  progressHud();
+  return rewardItem(id,profile.job.id).name+(offer.count>0?' 구매 · ':' 판매 · ')+(offer.gold>0?'+':'')+offer.gold+' 골드';
+}
+function fieldContract(npc) {
+  if (!atNpc(npc) || npc.id!=='aran') return '정찰대원에게 가까이 이동하세요.';
+  const c=quest.contract;
+  if (c.phase==='available') {c.phase='active';saveProgress();return '의뢰 수락 · 성소 감시병 3마리를 처치하세요.';}
+  if (c.phase!=='ready' || !tradeInventory) return '감시병을 더 처치하세요.';
+  if (!tradeInventory(910004,1,()=>{gold+=24;c.phase='available';c.kills=0;})) return '가방을 확인하세요.';
+  progressHud(); sound.play('quest'); return '의뢰 완료 · 24 골드와 회복약 1개 획득';
+}
+// Older servers accept 9603 as the ranged slot. Keep the native ID for updated peers.
+function networkEquipment(worn=[]) {
+  return profile.job.id===2 && worn.some(id=>id===701||id===703) ? [...worn,9603] : worn;
+}
+function interactNearby() {
+  const here=world.actors.filter(npc=>(npc.guide||serviceFor(npc))&&atNpc(npc));
+  const npc=here.includes(target)?target:here.sort((a,b)=>distance(a,player.root.position)-distance(b,player.root.position))[0];
+  if (npc) visitField(npc); else talk();
+}
 const routeAim=new THREE.Vector2();
 const manualMovement=()=>stick.lengthSq()>=.004||movementKeys.some(key=>keys.has(key));
 
@@ -146,7 +188,7 @@ function select(record) {
   targetMarker.visible = Boolean(target);
   if (!target) return;
   $('#targetName').textContent = target.name;
-  if (target.guide) talk();
+  if (target.guide || serviceFor(target)) visitField(target);
   $('#targetHp').style.width = (target.hostile ? 100 * target.hp / target.max : 100) + '%';
 }
 
@@ -242,7 +284,8 @@ function cast(skill,index,now,quiet=false) {
   if(skill.radius)sound.play(type);
   const trainingBonus=items?.some(item=>item.id===910009&&item.count>0) ? 4 : 0;
   const gearBonus=items?.some(item=>item.id===910003&&item.equipped) ? 6 :
-    items?.some(item=>item.id===910008&&item.equipped) ? 3 : 0;
+    items?.some(item=>item.id===910008&&item.equipped) ? 3 :
+    items?.some(item=>item.id===501&&item.equipped) ? 2 : 0;
   let impact=0;
   for(const enemy of victims){
     if(skill.stagger) enemy.staggerUntil=now+skill.stagger*1000;
@@ -363,8 +406,12 @@ function aim(event) {
   screen.set((event.clientX - rect.left) / rect.width * 2 - 1, -(event.clientY - rect.top) / rect.height * 2 + 1);
   ray.setFromCamera(screen, camera);
   const objects = world.actors.filter(a => a.root && !a.defeated).map(a => a.root);
-  const hit = ray.intersectObjects(objects, true)[0];
+  const hit = ray.intersectObjects(objects.concat(world.batches.flat().filter(batch=>batch.visible)), true)[0];
   if (!hit) return;
+  if (hit.object.isInstancedMesh && hit.object.userData.spawns) {
+    const distant=hit.object.userData.spawns[hit.instanceId];
+    if (distant) {visitField(distant);say(distant.name+' · 접근 중');} return;
+  }
   let object = hit.object;
   while (object && !object.userData.record) object = object.parent;
   if (object) select(object.userData.record);
@@ -434,11 +481,11 @@ function bindInputs() {
   addEventListener('keydown', e => {
     const key = e.key.toLowerCase();
     if (mobilePortrait() || e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement || e.target instanceof HTMLSelectElement) return;
-    const menu={i:'inventory-open',c:'stats-open',k:'skills-open',g:'guild-open'}[key];
+    const menu={m:'field-map',i:'inventory-open',c:'stats-open',k:'skills-open',g:'guild-open'}[key];
     if(menu&&!e.repeat){e.preventDefault();$('#'+menu).click();return;}
     if(panelOpen())return;
     if (key==='r' && !e.repeat) toggleMount();
-    if (key === 'e' && !e.repeat) talk();
+    if (key === 'e' && !e.repeat) interactNearby();
     if (/^[1-4]$/.test(key) && !e.repeat) useSkill(Number(key) - 1);
     if (!e.repeat && e.code==='KeyF') basicAttack(performance.now());
     if (!e.repeat && e.code==='Space' && e.target===document.body) {e.preventDefault();dodge(performance.now());}
@@ -460,6 +507,7 @@ function bindInputs() {
     resetStick();
     toggleHudDialog($('#inventory'));
   });
+  $('#field-map').addEventListener('click',()=>{keys.clear();resetStick();if ($('#field-dialog').open) $('#field-dialog').close();else openField();});
   $('#talk').addEventListener('click',talk);
   sound.bind($('#audio-settings'));
   for(const [button,dialog] of [['skills-open','skill-book'],['audio-open','audio-settings']]){
@@ -616,7 +664,7 @@ const mobilePortrait = () => matchMedia('(pointer: coarse) and (orientation: por
 
 async function enableLandscape() {
   try { if (!document.fullscreenElement) await document.documentElement.requestFullscreen?.(); } catch {}
-  try { await screen.orientation?.lock?.('landscape'); } catch {}
+  try { await globalThis.screen.orientation?.lock?.('landscape'); } catch {}
   $('#rotation-status').textContent = mobilePortrait() ? '기기를 직접 가로로 돌려 주세요.' : '';
 }
 
@@ -625,6 +673,7 @@ function guideNpc() {
 }
 
 function startGuide(move=false) {
+  fieldGoal=null;
   const chapter=chapters[quest.chapter];
   if(!chapter) return;
   routeToGuide=quest.phase!=='active';
@@ -657,7 +706,7 @@ function refreshQuest() {
 
 function finishConversation() {
   const chapter=chapters[quest.chapter];
-  if(!chapter || $('#quest-dialog').open || $('#inventory').open) return;
+  if(!chapter || !atNpc(guideNpc()) || panelOpen()) return;
   keys.clear();
   resetStick();
   trail.stop();
@@ -681,13 +730,13 @@ function finishConversation() {
 function talk() {
   const guide=guideNpc();
   if(guide && distance(guide,player.root.position)<=6) finishConversation();
-  else {say(GUIDE_NAME+'에게 가까이 이동하세요');startGuide();}
+  else if(guide) visitField(guide);
 }
 
 function claimChapter() {
   const chapter=chapters[quest.chapter];
   if(!chapter || (quest.phase!=='ready' && !(quest.phase==='available'&&chapter.type==='talk'))) return;
-  quest=questState({chapter:quest.chapter+1,phase:'available'});
+  quest=questState({chapter:quest.chapter+1,phase:'available',contract:quest.contract});
   const before=levelFor(xp);
   xp+=Math.round(chapter.xp*battleStats.guildXp);
   if(growth.guild)growth.guild.xp+=16;
@@ -722,8 +771,7 @@ function checkExploration(p) {
   saveProgress();
   const automatic=autoMove;
   stopAutoMove();
-  if(automatic) finishConversation();
-  else startGuide();
+  startGuide(automatic);
   say(SANCTUARY.name+' 발견');
 }
 
@@ -756,6 +804,9 @@ function damage(record, amount, critical=false) {
       gold+=2+(record.level||1)+(growth.wearing.pet?2:0);
       progressHud();
       const drops=[{...rewardItem(900001,profile.job.id),count:growth.wearing.pet?2:1}];
+      const found=fieldDrop(record.species,items,Math.random());
+      if(found) drops.push({...rewardItem(found,profile.job.id),count:1});
+      if(countWatcher(quest.contract,record.species)) chat?.system('정찰 의뢰 · 감시병 '+quest.contract.kills+'/3'+(quest.contract.phase==='ready'?' · 아란에게 보고하세요.':''));
       if(recordObjective(record)) drops.push({...rewardItem(910007,profile.job.id),count:1});
       document.dispatchEvent(new CustomEvent('frontier-loot',{detail:drops}));
       saveProgress();
@@ -772,13 +823,13 @@ function damage(record, amount, critical=false) {
 function minimap() {
   $('#region-name').textContent=distance(player.root.position,START)<45 ? BASTION : distance(player.root.position,SANCTUARY)<23 ? SANCTUARY.name : '황혼 평원';
   const nearby=target ?? world.actors.find(record=>record.guide);
-  $('#map-marker').textContent=nearby?.name ?? '';
+  $('#map-marker').textContent=nearby?.name ? nearby.name+' · 지도' : '사냥터 지도';
   const canvas = $('#minimap');
   const ctx = canvas.getContext('2d');
   const size = canvas.width;
   const center = size / 2;
   const p = player.root.position;
-  const scale = 1.18;
+  const scale = .52;
   ctx.fillStyle = '#1c2624';
   ctx.fillRect(0, 0, size, size);
   for (let y = 0; y < size; y += 6) for (let x = 0; x < size; x += 6) {
@@ -787,10 +838,10 @@ function minimap() {
     ctx.fillStyle = 'hsl(83 21% ' + Math.max(19, Math.min(53, 19 + (height - 55) * .53)) + '%)';
     ctx.fillRect(x, y, 6, 6);
   }
-  for (const r of world.actors) {
-    if (r.defeated || !r.root) continue;
-    const x = center + (r.root.position.x - p.x) * scale;
-    const y = center + (r.root.position.z - p.z) * scale;
+  for (const r of [...world.actors,...world.distant]) {
+    if (r.defeated) continue;
+    const pos=r.root?.position??r.previewPosition;
+    const x=center+(pos.x-p.x)*scale, y=center+(pos.z-p.z)*scale;
     ctx.fillStyle = r.hostile ? '#e78468' : r.guide ? '#ffe28a' : '#aee4db';
     ctx.beginPath();
     ctx.arc(x, y, r.guide ? 4 : 2.6, 0, Math.PI * 2);
@@ -872,6 +923,7 @@ function frame(now) {
   last = now;
   if (respawnAt && now >= respawnAt) {
     respawnAt = 0;
+    fieldGoal=null; routeToGuide=false;
     stopAutoMove();
     trail.stop();
     if(questHunt)setAuto(false);
@@ -946,11 +998,16 @@ function frame(now) {
   checkExploration(p);
   if(!panelOpen()&&!mobilePortrait()&&!respawnAt){
     const chapter=chapters[quest.chapter];
-    const radius=routeToGuide?4:chapter?.type==='kill'?5:SANCTUARY.radius;
+    const radius=fieldGoal||routeToGuide?4:chapter?.type==='kill'?5:SANCTUARY.radius;
     trail.update(world,p,now,()=>{
       const automatic=autoMove;
       stopAutoMove();
-      if(routeToGuide&&automatic) finishConversation();
+      if(fieldGoal){
+        const goal=fieldGoal;fieldGoal=null;
+        if(goal.guide || serviceFor(goal)) visitField(goal);
+        else if(goal.hostile && goal.root && !goal.defeated) select(goal);
+        else say(goal.name+' 도착');
+      } else if(routeToGuide) finishConversation();
       else if(automatic&&chapter?.type==='kill') setAuto(true,chapter.target);
     },radius,autoMove);
   }
@@ -958,7 +1015,7 @@ function frame(now) {
   shakes.copy(impactAxis).multiplyScalar(Math.sin(now*.12)*amplitude);
   shakes.y=Math.cos(now*.153)*amplitude*.56;
   camera.position.add(shakes);
-  updateNameplates(world,camera,$('#nameplates'),quest.phase);
+  updateNameplates(world,camera,$('#nameplates'),quest.phase,quest.contract.phase);
   multiplayer?.update(elapsed,now,camera);
   floating.update(camera,now);
   sun.position.set(p.x - 12, p.y + 22, p.z + 11);
@@ -990,10 +1047,10 @@ export async function enterVillage(selected, model, progress, saved=null) {
   scene = new THREE.Scene();
   effects=combatEffects(scene,profile.job.color);
   scene.background = new THREE.Color(0xa5b7ae);
-  scene.fog = new THREE.FogExp2(scene.background, 0.009);
+  scene.fog = new THREE.FogExp2(scene.background, 0.0048);
   world = new World(scene);
   trail = new QuestTrail(scene);
-  if (matchMedia('(pointer: coarse)').matches) screen.orientation?.lock?.('landscape')?.catch(()=>{});
+  if (matchMedia('(pointer: coarse)').matches) globalThis.screen.orientation?.lock?.('landscape')?.catch(()=>{});
   targetMarker = marker(0xffd884, .83);
   targetMarker.visible = false;
   try {
@@ -1023,7 +1080,8 @@ export async function enterVillage(selected, model, progress, saved=null) {
     attachEquipment(player, equipment);
     player.wearing=growth.wearing;
     vanity(player,growth.wearing,scene);
-    items=await showInventory(profile,player,model,()=>({hp,mp}),saved?.items,value=>{items=value;applyGrowth(growth);saveProgress();});
+    items=await showInventory(profile,player,model,()=>({hp,mp}),saved?.items,value=>{items=value;applyGrowth(growth);saveProgress();},trade=>{tradeInventory=trade;});
+    openField=fieldPanel({read:()=>({position:player.root.position,people:world.records,gold,items,job:profile.job.id,contract:quest.contract}),go:visitField,exchange:fieldTrade,contractAction:fieldContract});
     applyGrowth(growth);
     progressionPanels({profile,avatar:model,actor:player,read:()=>growth,level:()=>levelFor(xp),items:()=>items,
       write:state=>{applyGrowth(state,true);saveProgress();},notify:say,toggleMount});
@@ -1045,7 +1103,7 @@ export async function enterVillage(selected, model, progress, saved=null) {
       const speed=velocity.length();
       return {x,y,z,yaw:player.root.rotation.y,
         action:networkAction,motion:performance.now()<attackUntil?networkMotion:speed>4.35?'run':speed>.3?'walk':'idle',
-        riding,wearing:growth.wearing,gear:player.networkGear??[],guild:growth.guild?.name??''};
+        riding,wearing:growth.wearing,gear:networkEquipment(player.networkGear),guild:growth.guild?.name??''};
     }});
     document.addEventListener('frontier-loot',event=>{
       const loot=Array.isArray(event.detail)?event.detail:[event.detail];

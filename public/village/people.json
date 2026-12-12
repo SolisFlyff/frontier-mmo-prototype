@@ -29,10 +29,19 @@
   {
     "id": "aran",
     "name": "아란",
-    "title": "평원 정찰대",
-    "x": 3677,
-    "z": -558,
+    "title": "동쪽 초소 정찰대",
+    "x": 3708,
+    "z": -545,
     "variant": 1,
+    "guide": false
+  },
+  {
+    "id": "sena",
+    "name": "보급병 세아",
+    "title": "동쪽 초소 보급 상인",
+    "x": 3711,
+    "z": -542,
+    "variant": 0,
     "guide": false
   }
 ]

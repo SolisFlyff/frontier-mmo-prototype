@@ -12,18 +12,26 @@ export const chapters=[
 
 export const TITLE='황혼의 개척자';
 
+export const watcherGoal = 3;
+export function normalizeContract(value) {
+  if (!value || !['active','ready'].includes(value.phase)) return {phase:'available',kills:0};
+  const kills = Math.min(watcherGoal, Math.max(0, Math.trunc(Number(value.kills)) || 0));
+  return {phase:kills === watcherGoal ? 'ready' : 'active',kills};
+}
+
 export function questState(value) {
-  if(!value || typeof value!=='object') return {chapter:0,phase:'available',progress:0,claimed:[]};
+  if(!value || typeof value!=='object') return {chapter:0,phase:'available',progress:0,claimed:[],contract:normalizeContract(null)};
   const chapter=Number.isInteger(value.chapter) ? Math.max(0,Math.min(chapters.length,value.chapter)) : 0;
   const phase=chapter===chapters.length ? 'complete' :
     ['available','active','ready'].includes(value.phase) ? value.phase : 'available';
   const max=chapters[chapter]?.count ?? 1;
   const progress=Number.isInteger(value.progress) ? Math.max(0,Math.min(max,value.progress)) : 0;
-  return {chapter,phase,progress,claimed:Array.from({length:chapter},(_,i)=>i+1)};
+  return {chapter,phase,progress,contract:normalizeContract(value.contract),claimed:Array.from({length:chapter},(_,i)=>i+1)};
 }
 
-const gearFor=[9601,9605,9603,9604,9604,9604];
+const gearFor=[9601,9605,703,9604,9604,9604];
 export const loot = {
+  501:{name:'사냥 도끼',description:'수호기사의 한손 도끼.',iconUrl:'public/icons/axe.webp',slot:0,gear:true,level:1,minAttack:31,maxAttack:35,durability:1800},
   900001:{name:'노을결 파편',description:'황혼이 스민 광물. 평원의 사냥감이 떨어뜨립니다.',iconUrl:'public/icons/reward.webp'},
   910001:{name:'여명 순찰대 무기 상자',description:'상자를 열면 직업에 맞는 순찰대 무기를 받습니다.',iconUrl:'public/icons/reward.webp',use:'box'},
   910002:{name:'새벽매듭 흉갑',description:'여명의 요새에서 지급하는 가벼운 순찰용 흉갑.',iconUrl:'public/icons/chest-chain.webp',slot:5,gear:true,defense:12},
@@ -37,7 +45,7 @@ export function rewardItem(id,job) {
   if(id===910003 || id===910008) {
     const rare=id===910003;
     return {id,name:rare?'노을강철 계승 무기':'여명 순찰대 무기',description:'직업에 맞춰 제작된 여명의 요새 무기.',
-      iconUrl:'public/icons/'+['sword','dagger','crossbow','wand','wand','wand'][job]+'.webp',
+      iconUrl:'public/icons/'+['sword','dagger','bow','wand','wand','wand'][job]+'.webp',
       slot:job===2?2:job===1?1:0,gear:true,minAttack:rare?13:6,maxAttack:rare?20:9,visual:gearFor[job]};
   }
   return loot[id] ? {id,...loot[id]} : null;

@@ -1,21 +1,21 @@
 import { vanity } from './frontier-vanity.js?v=accounts1';
 import { actorMaterial } from './village-render.js?v=accounts1';
 import * as THREE from 'three';
-import { loadModel, rig } from './village-world.js?v=accounts1';
-import { rewardItem } from './frontier-quests.js?v=accounts1';
+import { loadModel, rig } from './village-world.js?v=hunt3';
+import { rewardItem } from './frontier-quests.js?v=hunt3';
 
 const directory = 'public/quality/equipment/';
 
-const defaults = [[9601,9602],[9601,9605],[9603],[9604],[9604],[9604]];
+const defaults = [[9601,9602],[9601,9605],[701],[9604],[9604],[9604]];
 const visuals = {
   9601: ['sword',124,.30], 9605: ['dagger-left',126,.47],
-  9603: ['archer-bow',126,1], 9604: ['cane',124,.43], 501: ['axe',124,.42],
+  701: ['small-bow',126,1], 703: ['hunting-bow',126,1], 9604: ['cane',124,.43], 501: ['axe',124,.42],
 };
 const slotNames = ['주무기','보조 무기','원거리 무기','머리','망토','상의','하의','신발','장갑'];
 const icons = ['⚔','🛡','🏹','◈','◐','🛡','◇','♟','✋'];
 let inventory;
 
-function accessory(name) {
+function quiver() {
   const group = new THREE.Group();
   const wood = new THREE.MeshStandardMaterial({color:0x875232, roughness:.72});
   const metal = new THREE.MeshStandardMaterial({color:0xc5a66d, metalness:.4, roughness:.42});
@@ -25,28 +25,31 @@ function accessory(name) {
     mesh.position.set(x,y,0);
     group.add(mesh);
   }
-  const line = (points, radius, material) => add(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(
-    points.map(p => new THREE.Vector3(...p))),24,radius,6,false),material);
-  if (name === 'archer-bow') {
-    line([[-.57,.16],[-.43,.08],[-.24,.14],[0,0],[.24,.14],[.43,.08],[.57,.16]],.024,wood);
-    line([[-.57,.16],[.57,.16]],.005,cord);
-    line([[-.095,.034],[0,0],[.095,.034]],.029,metal);
-  } else {
-    add(new THREE.CylinderGeometry(.08,.06,.53,10),wood);
-    add(new THREE.CylinderGeometry(.086,.086,.034,10),metal,0,.235);
-    for (const x of [-.04,0,.04]) {
-      add(new THREE.CylinderGeometry(.007,.007,.28,5),wood,x,.32);
-      add(new THREE.BoxGeometry(.024,.062,.017),cord,x,.43);
-    }
+  add(new THREE.CylinderGeometry(.08,.06,.53,10),wood);
+  add(new THREE.CylinderGeometry(.086,.086,.034,10),metal,0,.235);
+  for (const x of [-.04,0,.04]) {
+    add(new THREE.CylinderGeometry(.007,.007,.28,5),wood,x,.32);
+    add(new THREE.BoxGeometry(.024,.062,.017),cord,x,.43);
   }
   for (const material of [wood,metal,cord]) if (!group.children.some(mesh=>mesh.material===material)) material.dispose();
   return group;
 }
 
+function allowedWeapon(job, id) {
+  if (id===9603 || id===701 || id===703) return job===2;
+  if (id===9601) return job===0 || job===1;
+  if (id===9602 || id===501) return job===0;
+  if (id===9605) return job===1;
+  if (id===9604) return job>=3 && job<=5;
+  return true;
+}
+
 export async function loadEquipment(job, worn = defaults[job]) {
-  const bow = job === 2 && worn.includes(9603);
-  const parts = worn.filter(id => visuals[id] && (bow ? id !== 9601 : id !== 9603))
-    .map(id => job === 1 && id === 9601 && worn.includes(9605) ? ['dagger-right',124,.47] : visuals[id]);
+  const currentBow=worn.includes(703)?703:701;
+  const normalized=worn.map(id=>job===2 && id===9603 ? currentBow : id);
+  const bow=job===2 && normalized.some(id=>id===701 || id===703);
+  const parts=[...new Set(normalized)].filter(id=>visuals[id] && allowedWeapon(job,id))
+    .map(id => job === 1 && id === 9601 ? ['dagger-right',124,.47] : visuals[id]);
   if (bow) parts.push(['archer-quiver',6,1]);
   const results = await Promise.allSettled(parts.map(async ([name,bone,scale]) => ({
     name,bone,scale,gltf:name.startsWith('archer-') ? null : await loadModel(directory + name + '.glb'),
@@ -78,7 +81,7 @@ export function attachEquipment(actor, equipment) {
   });
   if (!body) return;
   for (const {name,bone,scale,gltf} of equipment) {
-    const model = gltf ? gltf.scene.clone() : accessory(name);
+    const model = gltf ? gltf.scene.clone() : quiver();
     model.name = 'equipment-' + name;
     model.scale.setScalar(scale);
     if (name === 'archer-quiver') { model.position.set(0,.11,.22); model.rotation.z = -.65; }
@@ -186,7 +189,7 @@ function statText(item) {
   ].filter(Boolean).join(' · ');
 }
 
-export async function showInventory(profile, actor, model, vitals, savedItems, onChange) {
+export async function showInventory(profile, actor, model, vitals, savedItems, onChange, onTradeReady) {
   const dialog=document.getElementById('inventory');
   const host=document.getElementById('inventory-preview');
   const bag=document.getElementById('inventory-items');
@@ -204,14 +207,21 @@ export async function showInventory(profile, actor, model, vitals, savedItems, o
       return response.json();
     });
     const defaults=(await inventory)[job.id];
-    const items=defaults.map(item=>({...item,equipped:item.bag===254}));
+    const items=defaults.map(original=>{
+      const item=job.id===2 && original.id===9603 ? {...original,id:701,name:'작은 활',level:1,durability:1800,minAttack:23,maxAttack:25,iconUrl:'public/icons/bow.webp'} : {...original};
+      if (job.id===2 && item.id===8402) Object.assign(item,{id:8401,name:'화살'});
+      if (item.id===501) Object.assign(item,rewardItem(501,job.id));
+      item.equipped=item.bag===254 && allowedWeapon(job.id,item.id);
+      return item;
+    });
     if(savedItems) {
-      const byId=new Map(savedItems.map(item=>[item.id,item]));
+      const oldArcherId={9603:701,8402:8401};
+      const byId=new Map(savedItems.map(item=>[job.id===2 ? oldArcherId[item.id]??item.id : item.id,item]));
       for(const item of items) {
         const saved=byId.get(item.id);
         if(saved) {
           item.count=saved.count;
-          item.equipped=saved.equipped && (item.bag===254 || item.gear);
+          item.equipped=Boolean(saved.equipped && allowedWeapon(job.id,item.id) && (item.bag===254 || item.gear));
         }
       }
       for(const saved of byId.values()){
@@ -248,7 +258,8 @@ export async function showInventory(profile, actor, model, vitals, savedItems, o
       const body=document.createElement('small');
       body.textContent=[item.description,statText(item)||'수량 '+item.count].filter(Boolean).join(' · ');
       detail.append(title,body);
-      action.textContent=item.use?'사용':item.equipped?'장착 해제':'장착';
+      action.disabled=!item.use && !allowedWeapon(job.id,item.visual??item.id);
+      action.textContent=action.disabled?'직업 제한':item.use?'사용':item.equipped?'장착 해제':'장착';
       action.dataset.item=String(item.id);
     }
     async function toggle(item) {
@@ -263,7 +274,7 @@ export async function showInventory(profile, actor, model, vitals, savedItems, o
         if(item.use==='potion') document.dispatchEvent(new Event('frontier-potion'));
         return;
       }
-      if (!gear(item)) return;
+      if (!gear(item) || !allowedWeapon(job.id,item.visual??item.id)) return;
       if (!item.equipped) {
         const previous=bySlot(item.slot);
         if (previous) previous.equipped=false;
@@ -342,6 +353,18 @@ export async function showInventory(profile, actor, model, vitals, savedItems, o
       if(stack) stack.count+=loot.count;
       else items.push({...loot,equipped:false});
     }
+    onTradeReady?.((id,delta,settle)=>{
+      const definition=rewardItem(id,job.id);
+      const stack=items.find(item=>item.id===id);
+      if (!definition || ![1,-1].includes(delta)) return false;
+      if (delta<0 && (!stack?.count || stack.equipped)) return false;
+      if (delta>0) addLoot({...definition,count:1});
+      else if (--stack.count===0) {
+        items.splice(items.indexOf(stack),1);
+        if (current===stack) current=null;
+      }
+      settle();render();onChange(snapshot());return true;
+    });
     document.addEventListener('frontier-loot',event=>{
       for(const loot of event.detail) addLoot(loot);
       render();

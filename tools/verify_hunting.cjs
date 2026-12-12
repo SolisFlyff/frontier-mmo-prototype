@@ -1,0 +1,181 @@
+'use strict';
+// Isolated browser test of the real static client. Only the backend origin is stubbed.
+const fs=require('node:fs');
+const os=require('node:os');
+const path=require('node:path');
+const http=require('node:http');
+const {spawn,spawnSync}=require('node:child_process');
+const assert=require('node:assert/strict');
+const {pathToFileURL}=require('node:url');
+const {staticWeb}=require('../server/frontier-static.cjs');
+const root=path.resolve(__dirname,'..');
+async function browserScenario() {
+  const $ = selector => document.querySelector(selector);
+  const note = message => fetch('/__stage', {method:'POST', body:message});
+  function check(condition, label) {
+    if (!condition) throw Error(label);
+  }
+  async function until(test, label, timeout=50000) {
+    const deadline=performance.now()+timeout;
+    while (!test()) {
+      if (performance.now()>deadline) throw Error(label);
+      await new Promise(resolve=>setTimeout(resolve,200));
+    }
+  }
+  const choiceButton = label => [...document.querySelectorAll('#field-choices button')]
+    .find(button=>button.getAttribute('aria-label')===label);
+  function choice(name,action) {
+    const button=choiceButton(name+' '+action);
+    check(button&&!button.disabled,'missing or disabled: '+name+' '+action);
+    button.click();
+  }
+  function openNpc(name) {
+    $('#field-map').click();
+    choice(name,'길 안내');
+  }
+  try {
+    const {World,loadModel}=await import('./village-world.js?v=hunt3');
+    const {loadEquipment}=await import('./village-equipment.js?v=hunt3');
+    const {buildProfile,races,classes}=await import('./village-roster.js?v=accounts1');
+    const {enterVillage}=await import('./village-game.js?v=hunt3');
+    const {localPlayer}=await import('./saveManager.js?v=hunt3');
+    let field;
+    const layout=World.prototype.updateActors;
+    World.prototype.updateActors=function(...args) {
+      const result=layout.apply(this,args);
+      field=this;
+      return result;
+    };
+    const restored=sessionStorage.getItem('hunting-test-resume')==='1';
+    const profile=buildProfile('초소궁수',races[0],classes[2]);
+    const fixture={id:'field-ui-fixture',name:profile.name,race:0,job:2,xp:0,gold:30,hp:90,mp:70,
+      position:{x:3710,y:0,z:-544,yaw:-1.28},quest:{chapter:1,phase:'active',progress:2},
+      items:[{id:9603,count:1,equipped:true},{id:900001,count:2,equipped:false}]};
+    $('#title-screen').hidden=true;
+    $('#play-screen').hidden=false;
+    await note(restored?'reloading saved archer':'loading actual game modules');
+    await enterVillage(profile,await loadModel(profile.race.model),note,restored?localPlayer():fixture);
+    check(field,'world did not enter');
+    const item=id=>localPlayer().items.find(i=>i.id===id);
+    check(item(701)?.equipped&&!item(9603),'legacy archer migration');
+    check(field.actors.filter(m=>m.hostile).length<=16,'near monster rig budget');
+    check(field.distant.some(r=>Math.hypot(r.x-3710,r.z+544)>76),'distant monsters missing');
+    check(field.batches.flat().some(m=>m.count>0&&m.geometry.attributes.position.count),'distant geometry');
+    if (restored) {
+      check(item(910002)?.equipped&&item(910004)?.count>=1,'equipment after reload');
+      check(localPlayer().quest.contract.phase==='active'&&localPlayer().quest.phase==='ready','quests after reload');
+      check(localPlayer().gold>=6,'gold after reload');
+      await note('RESUMED equipment, gold and both quests');
+      await fetch('/__done',{method:'POST',body:'PASS'});
+      return;
+    }
+    const expected=[['sword'],['dagger-right','dagger-left'],['small-bow','archer-quiver'],['cane'],['cane'],['cane']];
+    for (let job=0;job<expected.length;job++) {
+      const parts=await loadEquipment(job);
+      for(const name of expected[job]) check(parts.some(p=>p.name===name),'job '+job+' missing '+name);
+      if(job===2)check(parts.find(p=>p.name==='small-bow').bone===126,'left hand socket');
+    }
+    const {QuestTrail}=await import('./village-navigation.js?v=hunt3');
+    const {destinations}=await import('./frontier-field.js?v=hunt3');
+    const {Scene,Vector3}=await import('three');
+    const probe=new QuestTrail(new Scene());
+    const start=new Vector3(3664.405,field.ground(3664.405,-557.2542),-557.2542);
+    for (const goal of [...destinations,field.records.find(r=>r.id==='sena')]) {
+      probe.start(goal);probe.update(field,start,1,()=>{},4,true);
+      check(probe.points.length>1,'no walkable route from village to '+goal.id);
+    }
+    probe.stop();
+    const left=$('#joy').getBoundingClientRect(), right=$('#skills').getBoundingClientRect();
+    check(left.width>=60 && right.left>left.right,'landscape control overlap');
+    await note('six class loadouts, native bow, distant actors, village-to-field paths and landscape controls verified');
+    await until(()=>document.querySelectorAll('.nameplate').length>3,'NPC and monster nameplates');
+    openNpc('보급병 세아');
+    choice('노을결 파편','1개 판매');
+    check(localPlayer().gold===34&&item(900001).count===1,'sale settlement');
+    choice('새벽매듭 흉갑','1개 구매');
+    choice('새벽이슬 회복약','1개 구매');
+    check(localPlayer().gold===6&&item(910004).count===1,'purchase settlement');
+    check(choiceButton('새벽매듭 흉갑 1개 구매').disabled,'duplicate gear purchase');
+    $('#field-dialog').close();
+    $('#inventory-open').click();
+    $('#inventory-items [data-item="910002"]').click();
+    $('#inventory-action').click();
+    check(item(910002).equipped,'equip purchased armor');
+    $('#inventory').close();
+    openNpc('아란');
+    choice('성소의 감시병','의뢰 수락');
+    check(localPlayer().quest.contract.phase==='active','accept field quest');
+    $('#field-dialog').close();
+    await note('sold shard, bought potion and armor, equipped chest, accepted contract');
+    $('.quest').click();
+    await until(()=>$('#quest-distance').textContent.includes('m')||localPlayer().quest.phase==='ready','quest distance/path');
+    await until(()=>localPlayer().quest.phase==='ready','wolf combat did not complete',110000);
+    check(localPlayer().quest.progress===3&&item(900001).count>=2,'wolf drops and kill credit');
+    await note('wolf killed on auto route and loot saved');
+    sessionStorage.setItem('hunting-test-resume','1');
+    location.reload();
+  } catch (error) {
+    await fetch('/__done',{method:'POST',body:'FAIL '+(error.stack||error)});
+  }
+}
+
+async function verify(){
+  for(const file of fs.readdirSync(root).filter(f=>f.endsWith('.js'))){
+    const result=spawnSync(process.execPath,['--check',path.join(root,file)],{encoding:'utf8'});
+    assert.equal(result.status,0,result.stderr);
+  }
+  for(const name of ['small-bow','hunting-bow']){
+    const b=fs.readFileSync(path.join(root,'public/quality/equipment',name+'.glb'));
+    assert.equal(b.toString('ascii',0,4),'glTF');assert.equal(b.readUInt32LE(4),2);assert.equal(b.readUInt32LE(8),b.length);
+    const doc=JSON.parse(b.subarray(20,20+b.readUInt32LE(12)).toString());
+    assert.ok(doc.meshes[0].primitives.length&&doc.images[0].bufferView!=null);
+  }
+  const field=await import(pathToFileURL(path.join(root,'frontier-field.js')));
+  const quests=await import(pathToFileURL(path.join(root,'frontier-quests.js')));
+  const c=quests.questState({chapter:2,phase:'active',progress:1}).contract;
+  assert.equal(c.phase,'available');c.phase='active';
+  assert.equal(field.countWatcher(c,'wolf'),false);
+  for(let i=0;i<3;i++)assert.equal(field.countWatcher(c,'watcher'),true);
+  assert.equal(c.phase,'ready');assert.equal(field.countWatcher(c,'watcher'),false);
+  assert.deepEqual(quests.questState({chapter:3,contract:c}).contract,c);
+  assert.equal(field.quote('nere',910004,5,[],2),null);
+  assert.equal(field.quote('sena',900001,0,[],2),null);
+  assert.equal(field.quote('rima',501,200,[],2),null);
+  assert.deepEqual(field.quote('rima',501,20,[],0),{gold:-20,count:1});
+  assert.equal(field.fieldDrop('lord',[],1),910003);
+  assert.equal(field.fieldDrop('boar',[],0),910002);
+  console.log('PASS modules, GLB geometry and textures, quest persistence, drops and vendor prices');
+  if(!process.argv.includes('--browser'))return;
+  const exe=process.env.FRONTIER_TEST_BROWSER||path.join(process.env['ProgramFiles(x86)']||'','Microsoft/Edge/Application/msedge.exe');
+  assert.ok(fs.existsSync(exe),'Set FRONTIER_TEST_BROWSER to a Chromium browser');
+  const profile=fs.mkdtempSync(path.join(os.tmpdir(),'frontier-field-test-'));
+  const serve=staticWeb(root);
+  const html=fs.readFileSync(path.join(root,'index.html'),'utf8').replace(/<script type="module">[\s\S]*?<\/script>/,()=>'<script type="module">('+browserScenario.toString()+')()</script>');
+  let finish;
+  const done=new Promise(resolve=>finish=resolve);
+  const server=http.createServer(async(req,res)=>{
+    try{
+      const name=new URL(req.url,'http://localhost').pathname;
+      if(name==='/'){res.writeHead(200,{'content-type':'text/html; charset=utf-8','cache-control':'no-store'});res.end(html);return;}
+      if(name==='/backend-config.js'){res.writeHead(200,{'content-type':'text/javascript'});res.end("export const backendOrigin='offline-test';");return;}
+      if(name==='/__stage'||name==='/__done'){
+        let message='';for await(const chunk of req)message+=chunk;
+        console.log(message);res.end('ok');if(name==='/__done')finish(message);return;
+      }
+      if(!await serve(req,res,name)){res.writeHead(404);res.end();}
+    }catch(e){res.writeHead(500);res.end(String(e));}
+  });
+  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+  const child=spawn(exe,['--headless=new','--no-first-run','--disable-extensions','--disable-background-networking',
+    '--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--window-size=800,480',
+    '--user-data-dir='+profile,'http://127.0.0.1:'+server.address().port+'/'],{stdio:'ignore',windowsHide:true});
+  child.on('error',e=>finish('FAIL '+e.message));child.on('exit',code=>finish('FAIL browser exited '+code));
+  const timeout=setTimeout(()=>finish('FAIL browser timed out'),280000);
+  try{assert.equal(await done,'PASS');}
+  finally{clearTimeout(timeout);child.kill();server.close();server.closeAllConnections();
+    if(path.dirname(profile)===os.tmpdir()&&path.basename(profile).startsWith('frontier-field-test-')){
+      try{fs.rmSync(profile,{recursive:true,force:true,maxRetries:3,retryDelay:200});}catch{}
+    }
+  }
+}
+verify().catch(error=>{console.error(error);process.exitCode=1;});

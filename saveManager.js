@@ -1,6 +1,6 @@
 import {backendBase,sessionCredential,accountSession} from './backend-client.js?v=accounts1';
 import { advancement } from './frontier-progression.js?v=expansion1';
-import { questState } from './frontier-quests.js?v=expansion1';
+import { questState } from './frontier-quests.js?v=hunt3';
 
 import { skillState } from './frontier-skills.js?v=expansion1';
 
