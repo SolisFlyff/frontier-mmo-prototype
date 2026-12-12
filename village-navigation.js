@@ -103,9 +103,9 @@ function route(world, start, goal, avoidProps=true) {
   first.cost=0;
   const distance=node=>Math.hypot(node.x-goal.x,node.z-goal.z);
   const open=[first];
-  for(let visited=0;open.length && visited<1600;visited++){
+  for(let visited=0;open.length && visited<5000;visited++){
     let best=0;
-    for(let i=1;i<open.length;i++) if(open[i].cost+distance(open[i])<open[best].cost+distance(open[best])) best=i;
+    for(let i=1;i<open.length;i++) if(open[i].cost+1.4*distance(open[i])<open[best].cost+1.4*distance(open[best])) best=i;
     const current=open.splice(best,1)[0];
     if(current.closed) continue;
     current.closed=true;

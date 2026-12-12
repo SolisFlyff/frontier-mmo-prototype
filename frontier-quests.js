@@ -8,6 +8,17 @@ export const chapters=[
   {title:'보급로 확보',type:'kill',target:'boar',name:'붉은갈기 멧돼지',count:5,npc:'보급 수레가 붉은갈기 무리에 막혔다. 다섯 마리를 무찌르고 그 발굽을 증표로 가져와라.',xp:80,gold:0,rewards:[910003,910004]},
   {title:'고대 유적의 정찰',type:'visit',npc:'멧돼지들이 성소 쪽에서 달아났다고 한다. 무너진 성소까지 가서 어떤 일이 있는지 살펴봐라.',xp:90,gold:80,rewards:[910005]},
   {title:'황혼의 수호자',type:'kill',target:'lord',name:'타락한 평원 군주',count:1,npc:'정찰 기록을 보니 해가 지지 않는 이유를 알겠군. 성소 너머의 군주를 쓰러뜨려 평원에 밤을 돌려줘라.',xp:150,gold:0,rewards:[910006]},
+  {"title":"얼어붙은 발자국","minLevel":40,"type":"kill","target":"highlands-40","name":"서리갈기 추격자","count":4,"npc":"서리 능선에서 서리갈기 추격자 4마리를 처치하고 내게 보고해 다오.","xp":2030,"gold":160,"rewards":[910004]},
+  {"title":"사라진 척후대","minLevel":41,"type":"kill","target":"highlands-41","name":"봉우리 척후병","count":4,"npc":"황혼 봉우리에서 봉우리 척후병 4마리를 처치하고 내게 보고해 다오.","xp":2082,"gold":164,"rewards":[910004]},
+  {"title":"끊어진 보급선","minLevel":42,"type":"kill","target":"highlands-42","name":"황혼의 약탈자","count":4,"npc":"황혼 봉우리에서 황혼의 약탈자 4마리를 처치하고 내게 보고해 다오.","xp":2134,"gold":168,"rewards":[910004]},
+  {"title":"방패벽 돌파","minLevel":43,"type":"kill","target":"highlands-43","name":"잿빛 방패병","count":4,"npc":"황혼 봉우리에서 잿빛 방패병 4마리를 처치하고 내게 보고해 다오.","xp":2186,"gold":172,"rewards":[910004]},
+  {"title":"매복지 정리","minLevel":44,"type":"kill","target":"highlands-44","name":"검은발톱 매복자","count":4,"npc":"황혼 봉우리에서 검은발톱 매복자 4마리를 처치하고 내게 보고해 다오.","xp":2238,"gold":176,"rewards":[910004]},
+  {"title":"봉화 탈환","minLevel":45,"type":"kill","target":"highlands-45","name":"봉화 감시자","count":4,"npc":"황혼 봉우리에서 봉화 감시자 4마리를 처치하고 내게 보고해 다오.","xp":2290,"gold":180,"rewards":[910004]},
+  {"title":"유적의 열쇠","minLevel":46,"type":"kill","target":"highlands-46","name":"유적의 집행관","count":4,"npc":"황혼 봉우리에서 유적의 집행관 4마리를 처치하고 내게 보고해 다오.","xp":2342,"gold":184,"rewards":[910004]},
+  {"title":"균열 추적","minLevel":47,"type":"kill","target":"highlands-47","name":"균열의 추적자","count":4,"npc":"황혼 봉우리에서 균열의 추적자 4마리를 처치하고 내게 보고해 다오.","xp":2394,"gold":188,"rewards":[910004]},
+  {"title":"흑요석 관문","minLevel":48,"type":"kill","target":"highlands-48","name":"흑요석 파수장","count":4,"npc":"황혼 봉우리에서 흑요석 파수장 4마리를 처치하고 내게 보고해 다오.","xp":2446,"gold":192,"rewards":[910004]},
+  {"title":"마지막 근위대","minLevel":49,"type":"kill","target":"highlands-49","name":"황혼 근위대장","count":4,"npc":"황혼 봉우리에서 황혼 근위대장 4마리를 처치하고 내게 보고해 다오.","xp":2498,"gold":196,"rewards":[910004]},
+  {"title":"황혼 봉우리 결전","minLevel":50,"type":"kill","target":"highlands-50","name":"황혼의 폭군","count":1,"npc":"황혼 봉우리에서 황혼의 폭군 1마리를 처치하고 내게 보고해 다오.","xp":4350,"gold":200,"rewards":[910003]},
 ];
 
 export const TITLE='황혼의 개척자';

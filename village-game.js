@@ -6,7 +6,7 @@ import { vanity } from './frontier-vanity.js?v=accounts1';
 import { floatingText, setupChat } from './battleHud.js?v=accounts1';
 import { makePipeline } from './village-render.js?v=accounts1';
 import { combatEffects } from './combatEffects.js?v=accounts1';
-import { sound } from './soundManager.js?v=accounts1';
+import { sound } from './soundManager.js?v=hunt2';
 import { description, power, skillState } from './frontier-skills.js?v=accounts1';
 import * as THREE from 'three';
 import { fieldPanel, serviceFor, countWatcher, quote, fieldDrop } from './frontier-field.js?v=hunt3';
@@ -71,7 +71,7 @@ function saveProgress(replace=false) {
   if(!written) $('#save-status').textContent='이 브라우저에 진행 상태를 저장할 수 없습니다.';
 }
 function progressHud() {
-  $('#heroRole').textContent=profile.race.name+' · '+profile.job.name+' · Lv. '+levelFor(xp)+(quest.phase==='complete'?' · ['+TITLE+']':'');
+  $('#heroRole').textContent=profile.race.name+' · '+profile.job.name+' · Lv. '+levelFor(xp)+(quest.chapter>=5?' · ['+TITLE+']':'');
   $('#heroXP').textContent=gold+' 골드';
   $('#heroLevel').textContent='Lv. '+levelFor(xp);
   const level=levelFor(xp),base=50*(level-1)**2,next=50*level**2;
@@ -293,7 +293,7 @@ function cast(skill,index,now,quiet=false) {
     impact=Math.max(impact,critical?2:1);
     damage(enemy,Math.round((skill.damage+trainingBonus+gearBonus+(profile.job.id<3?battleStats.physical:battleStats.magic))*(buff&&!buff.heal?1.22:1)*(critical?battleStats.critDamage:1)*battleStats.guildAttack),critical);
   }
-  sound.play(impact===2?'critical':'impact',texture);
+  if (impact) sound.play(impact===2?'critical':'impact',texture);
   if(selected && !selected.defeated) select(selected);
   return true;
 }
@@ -652,7 +652,7 @@ function enemies(dt,now) {
       face(enemy.root,goal.x-p.x,goal.z-p.z,.15);
       enemy.cool = 1.8;
       enemy.motion.play('attack', true);
-      incoming(enemy.boss?11:5,now);
+      incoming(enemy.attack??(enemy.boss?11:5),now);
     } else {
       if(d<=2 && Math.abs(p.y-goal.y)<2) face(enemy.root,goal.x-p.x,goal.z-p.z,dt);
       enemy.motion.play('idle');
@@ -698,6 +698,7 @@ function refreshQuest() {
   $('#quest-guide').disabled=!chapter;
   $('#quest-title').textContent=chapter ? (quest.chapter+1)+'장 · '+chapter.title : '황혼 평원 이야기 완료';
   $('#questText').textContent=!chapter ? '['+TITLE+'] 칭호를 획득했습니다.' :
+    chapter.minLevel && levelFor(xp)<chapter.minLevel ? chapter.minLevel+'레벨에 개방 · 지도를 눌러 사냥터를 선택하세요.' :
     quest.phase==='available' ? GUIDE_NAME+'을 만나 퀘스트를 받으세요.' :
     quest.phase==='ready' ? GUIDE_NAME+'에게 돌아가 결과를 보고하세요.' :
     chapter.type==='visit' ? SANCTUARY.name+'에 도달하세요.' :
@@ -712,6 +713,10 @@ function finishConversation() {
   trail.stop();
   stopAutoMove();
   routeToGuide=false;
+  if(chapter.minLevel && levelFor(xp)<chapter.minLevel){
+    $('#quest-dialog-copy').textContent=chapter.minLevel+'레벨부터 수락할 수 있습니다. 지도에서 현재 레벨에 맞는 사냥터를 선택하세요.';
+    $('#quest-confirm').textContent='확인';talkAction=null;$('#quest-dialog').showModal();return;
+  }
   const claim=quest.phase==='ready' || (quest.phase==='available' && chapter.type==='talk');
   const accept=quest.phase==='available'&&!claim;
   $('#quest-dialog-copy').textContent=quest.phase==='ready' ?
@@ -780,12 +785,13 @@ function damage(record, amount, critical=false) {
   const now=performance.now(), point=record.root.position.clone();
   floating.show((critical?'치명타 ':'')+amount,point,critical?'critical':'normal');
   effects.burst(point,0,'slash');
-  stopUntil=Math.max(stopUntil,now+60);
+  if (critical) effects.burst(point.clone().add(new THREE.Vector3(0, .42, 0)), 0, 'slash');
+  stopUntil = Math.max(stopUntil, now + (critical ? 86 : 44));
   shakeUntil=Math.max(shakeUntil,now+(critical?190:135));
   impactAxis.subVectors(point,player.root.position).setY(0);
   if(impactAxis.lengthSq()<.0001)impactAxis.set(1,0,0);
   else impactAxis.normalize();
-  record.flashUntil=now+155;
+  record.flashUntil = now + (critical ? 175 : 102);
   if(record.flash)record.flash.value=1;
   record.hp = Math.max(0, record.hp - amount);
   if (!record.hp) {
@@ -796,7 +802,7 @@ function damage(record, amount, critical=false) {
     mp = Math.min(profile.maxMp, mp + 5);
     if (!record.practice) {
       record.respawnAt=performance.now()+18000;
-      const gain=Math.round((5+(record.level||1)*3)*battleStats.guildXp);
+      const gain=Math.round((record.xp??(5+(record.level||1)*3))*battleStats.guildXp);
       if(growth.guild)growth.guild.xp+=8;
       const before=levelFor(xp);
       xp+=gain;
@@ -812,7 +818,6 @@ function damage(record, amount, critical=false) {
       saveProgress();
       const notice=record.name+' 처치 · 경험치 +'+gain+(growth.wearing.pet?' · 펫이 전리품 2개 회수':' · 전리품 +1');
       chat?.system(notice);
-      say(notice);
     }
   } else {
     record.motion.play("hit", true);

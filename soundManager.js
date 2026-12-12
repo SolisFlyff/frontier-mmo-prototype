@@ -157,11 +157,26 @@ export class SoundManager{
     const t=this.context.currentTime+.006;
     if(name==='impact'||name==='critical'){
       const critical=name==='critical';
-      this.tone(this.sfx,t,critical?186:146,42,.19,'sine',critical?.43:.31,.008);
-      this.noise(this.sfx,t,.10,texture==='arrow'?3800:1050,critical?.28:.21);
-      const ring=texture==='magic'?810:texture==='arrow'?1450:2150;
-      this.tone(this.sfx,t+.012,ring,ring*(texture==='blade'?.75:1.50),critical?.28:.16,'triangle',critical?.17:.105,.008);
-      if(critical)this.tone(this.sfx,t+.035,1240,2640,.24,'sine',.14,.009);
+      // Stagger the crack, body resonance and breath so hits stay distinct on phone speakers.
+      const pitch = .88 + Math.random() * .24;
+      const weight = critical ? 1.22 : 1;
+      const out = this.sfx;
+      this.noise(out, t, .064, (texture === 'arrow' ? 3400 : 2100) * pitch, .31 * weight);
+      this.tone(out, t, 245 * pitch, 67, .22, 'sine', .32 * weight, .003);
+      this.noise(out, t + .009, .19, 590 * pitch, .36 * weight);
+      this.tone(out, t + .013, 370 * pitch, 114, .12, 'triangle', .14, .004);
+      if (critical || Math.random() < .35) {
+        const breath = t + .042;
+        this.noise(out, breath, .31, 890 * pitch, .15);
+        for (const harmonic of [1, 2, 3]) {
+          this.tone(out, breath, 184 * pitch * harmonic, 78 * pitch * harmonic,
+            .32, 'triangle', .095 / harmonic, .024);
+        }
+      }
+      if (critical) {
+        this.tone(out, t + .04, 140, 42, .34, 'sine', .29, .006);
+        this.noise(out, t + .048, .16, 1450 * pitch, .25);
+      }
       return;
     }
     for(const [a,b,life,wave,volume,delay=0] of effects[name]??[]){

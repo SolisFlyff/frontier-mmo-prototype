@@ -132,6 +132,13 @@ async function verify(){
   }
   const field=await import(pathToFileURL(path.join(root,'frontier-field.js')));
   const quests=await import(pathToFileURL(path.join(root,'frontier-quests.js')));
+  const monsters=JSON.parse(fs.readFileSync(path.join(root,'public/village/monsters.json')));
+  const levels=new Set(monsters.map(m=>m.level));
+  for(let level=1;level<=50;level++)assert.ok(levels.has(level),'monster level '+level);
+  const campaign=quests.chapters.filter(q=>q.minLevel);
+  assert.deepEqual(campaign.map(q=>q.minLevel),Array.from({length:11},(_,i)=>i+40));
+  for(const q of campaign)assert.ok(monsters.some(m=>m.species===q.target && m.level===q.minLevel));
+  assert.equal(quests.questState({chapter:5,phase:'complete'}).phase,'available');
   const c=quests.questState({chapter:2,phase:'active',progress:1}).contract;
   assert.equal(c.phase,'available');c.phase='active';
   assert.equal(field.countWatcher(c,'wolf'),false);

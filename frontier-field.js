@@ -5,6 +5,11 @@ export const destinations = [
   {id:'wolves',name:'동쪽 초소',detail:'황혼 늑대',x:3719,z:-554},
   {id:'boars',name:'보급로',detail:'붉은갈기 멧돼지',x:3734,z:-582},
   {id:'ruins',name:'무너진 성소',detail:'성소 감시병 · 평원 군주',x:3768.66,z:-557.76},
+  {"id":"highland-map-0","name":"갈대 여울","detail":"Lv. 1–10","x":3694.805,"z":-496.454},
+  {"id":"highland-map-1","name":"붉은 구릉","detail":"Lv. 11–20","x":3755.605,"z":-499.654},
+  {"id":"highland-map-2","name":"잿빛 채석장","detail":"Lv. 21–30","x":3779.605,"z":-501.254},
+  {"id":"highland-map-3","name":"서리 능선","detail":"Lv. 31–40","x":3810.005,"z":-509.254},
+  {"id":"highland-map-4","name":"황혼 봉우리","detail":"Lv. 41–50","x":3819.605,"z":-624.454},
 ];
 const services = {rima:'장비 상점',nere:'회복약 상점',aran:'정찰 의뢰',sena:'초소 보급 상점'};
 export const serviceFor = npc => services[npc?.id];
