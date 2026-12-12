@@ -72,11 +72,12 @@ def attach(output, original, transforms, name):
             }))
 
 
-def props(game, out, village):
-    _, _, _, _, _, records = unit_data(game / "Data/MAP/EM2000001_3.tmu")
+def props(game, out, village, unit=3, bounds=(3472, 3856, 364, 748)):
+    left, right, bottom, top = bounds
+    _, _, _, _, _, records = unit_data(game / f"Data/MAP/EM2000001_{unit}.tmu")
     groups = defaultdict(list)
     for _, key, values, clothes in records:
-        within = 3472 <= values[3] <= 3856 and 364 <= values[5] <= 748
+        within = left <= values[3] <= right and bottom <= values[5] <= top
         if within == village and all(np.isfinite(values)) and min(values[:3]) > 0:
             groups[key, tuple(sorted(clothes))].append(values)
 

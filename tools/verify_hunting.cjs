@@ -30,11 +30,14 @@ async function browserScenario() {
     button.click();
   }
   let visitedCity=false;
-  function openNpc(name) {
+  async function openNpc(name) {
     if(!visitedCity){
       $('#field-map').click();
       $('#crown-enter').click();
       check($('#crown-city').open && $('#crown-city canvas') && document.querySelectorAll('#crown-city nav button').length===6,'capital entry');
+      await until(()=>$('#crown-city canvas')?.dataset.ready==='true','Keter render',90000);
+      $('#crown-city nav button:last-child').click();
+      await note('Keter map loaded, six destinations and palace selected');
       $('#back-field').click();
       visitedCity=true;
     }
@@ -97,7 +100,7 @@ async function browserScenario() {
     check(left.width>=60 && right.left>left.right,'landscape control overlap');
     await note('six class loadouts, native bow, distant actors, village-to-field paths and landscape controls verified');
     await until(()=>document.querySelectorAll('.nameplate').length>3,'NPC and monster nameplates');
-    openNpc('보급병 세아');
+    await openNpc('보급병 세아');
     choice('노을결 파편','1개 판매');
     check(localPlayer().gold===34&&item(900001).count===1,'sale settlement');
     choice('새벽매듭 흉갑','1개 구매');
@@ -110,7 +113,7 @@ async function browserScenario() {
     $('#inventory-action').click();
     check(item(910002).equipped,'equip purchased armor');
     $('#inventory').close();
-    openNpc('아란');
+    await openNpc('아란');
     choice('성소의 감시병','의뢰 수락');
     check(localPlayer().quest.contract.phase==='active','accept field quest');
     $('#field-dialog').close();

@@ -1,7 +1,8 @@
+import { rig, loadModel } from './village-world.js?v=hunt3';
 import * as T from 'three';
 import {backendBase, sessionCredential} from './backend-client.js?v=multi1';
 
-export function capital(playerId, complete, onRank, prepare) {
+export function capital(playerId, complete, onRank, prepare, model) {
   const map=document.querySelector('#field-dialog');
   const dialog=document.createElement('dialog');
   dialog.id='crown-city';
@@ -12,13 +13,17 @@ export function capital(playerId, complete, onRank, prepare) {
   #crown-city aside{flex:1;overflow:auto;padding:12px;background:linear-gradient(#173447,#091920);border-left:2px solid #d6b97b}
   #crown-city button,#crown-city input,#crown-enter{font:inherit;min-height:42px;margin:2px;border:1px solid #b59c62;border-radius:6px;background:#214457;color:#ffedc5;padding:6px 10px;max-width:95%}
   #crown-city button.active,#crown-enter{background:#814737;color:white} #crown-city p{line-height:1.5;margin:7px 0}#crown-city nav{display:flex;flex-wrap:wrap}#crown-city strong{color:#ffd586}#crown-city header{position:absolute;top:10px;left:12px;background:#102437dd;border-radius:8px;padding:6px 12px}
-  </style><header>아르덴 왕성 · 광장을 터치해 이동</header><aside><button id="back-field">필드 복귀</button><button id="refresh-city">새로고침</button><p id="reserve"></p><strong></strong><nav></nav><section></section><p role="status"></p></aside>`;
+  </style><header>케테르 왕성 · 광장을 터치해 이동</header><aside><button id="back-field">필드 복귀</button><button id="refresh-city">새로고침</button><p id="reserve"></p><strong></strong><nav></nav><section></section><p role="status"></p></aside>`;
   const find=s=>dialog.querySelector(s);
   const entry=document.createElement('button');
-  entry.id='crown-enter';entry.textContent='수도 · 아르덴 왕성';
+  entry.id='crown-enter';entry.textContent='수도 · 케테르 왕성';
   map.prepend(entry);
   let hero, busy=false, district='', scene;
-  const places={gate:['경비대장',0,5],forge:['강화소',-6,1],vault:['길드 창고',6,1],auction:['경매장',-6,-5],sell:['거래소',6,-5],keep:['왕궁',0,-8]};
+  const places={
+    gate:['경비대장',1469,4509,112], forge:['강화소',1587,4304,112],
+    vault:['길드 창고',1545,4305,112], auction:['경매장',1587,4336,108],
+    sell:['거래소',1550,4278,111], keep:['왕궁',1076,4509,157]
+  };
   const route=['gate','forge','keep','gate'];
   const missions=['성문에서 출정 명령 수령','강화소에서 왕실 각인 수령','각인 강화 후 왕궁에서 봉인 조사','경비대장에게 공성 위협 보고','수도 방위 준비 완료'];
   function button(parent,label,click){
@@ -74,7 +79,7 @@ export function capital(playerId, complete, onRank, prepare) {
   }
   entry.onclick=()=>{
     prepare();map.close();dialog.showModal();
-    scene ??= buildCity(dialog,places,visit);
+    scene ??= buildCity(dialog,places,visit,model);
     scene.start(); visit('gate');request();
   };
   find('#back-field').onclick=()=>dialog.close();find('#refresh-city').onclick=()=>request();
@@ -83,74 +88,99 @@ export function capital(playerId, complete, onRank, prepare) {
   if(complete())request();
 }
 
-function buildCity(dialog,places,visit){
+function buildCity(dialog,places,visit,model){
   const renderer=new T.WebGLRenderer({antialias:true});
-  const canvas=renderer.domElement;dialog.prepend(canvas);
-  const scene=new T.Scene(), camera=new T.PerspectiveCamera(48,1,.1,180);
-  scene.background=new T.Color(0xffdbaa); scene.fog=new T.Fog(0xffddbf,38,73);
-  scene.add(new T.HemisphereLight(0xfff4e1,0x9289ac,1.8));
-  const sun=new T.DirectionalLight(0xffdfaa,2.3);sun.position.set(-9,14,7);scene.add(sun);
-  const stone=0xc8b6a1,roof=0x254361,gold=0xe6a945,red=0x852644;
-  const cube=new T.BoxGeometry(), materials=new Map();
-  function shape(parent,geo,color,x,y,z,w,h,d){
-    if(!materials.has(color))materials.set(color,new T.MeshStandardMaterial({color}));
-    const mesh=new T.Mesh(geo,materials.get(color));mesh.position.set(x,y,z);mesh.scale.set(w,h,d);parent.add(mesh);return mesh;
+  const canvas=renderer.domElement;
+  dialog.prepend(canvas);
+  const scene=new T.Scene(), camera=new T.PerspectiveCamera(53,1,.2,360);
+  scene.background=new T.Color(0xbddbea);
+  scene.fog=new T.Fog(0xc5dce5,60,235);
+  scene.add(new T.HemisphereLight(0xfff5e8,0xc0bac7,1.65));
+  const sun=new T.DirectionalLight(0xffedd1,1.7);
+  sun.position.set(-9,14,7);
+  scene.add(sun);
+  const actors=[],labels=[],target=new T.Vector3();
+  let hero,ground,loaded=false,last=0,heading=0;
+  const header=dialog.querySelector('header');
+  const ray=new T.Raycaster();
+  function person(source,height,x,y,z){
+    const actor=rig(source,height);
+    actor.root.position.set(x,y,-z);
+    actors.push(actor);
+    scene.add(actor.root);
+    return actor;
   }
-  const block=(...args)=>shape(scene,cube,...args);
-  block(0x78816a,0,-.3,0,90,.5,90);
-  block(0x948e86,0,0,0,19,.1,26);
-  block(red,0,.06,0,3,.03,25);
-  for(const side of [-1,1]){
-    block(gold,side*1.43,.09,0,.07,.025,25);
-    block(stone,side*13,2,0,1,4,32);
-    for(let i=-14;i<=14;i+=2)block(stone,side*13,4.4,i,1,.9,1);
-    for(const z of [-12,-5,1,9]){
-      const x=side*10;
-      block(stone,x,2,z,4,4,4);
-      shape(scene,new T.ConeGeometry(1,1,4),roof,x,5.1,z,3.6,2.6,3.6).rotation.y=Math.PI/4;
-      block(0x50342c,x-side*2.02,1,z,.1,2,1.3);
-      block(gold,x-side*2.3,2.3,z,.9,.2,2.6);
+  function move(x,z,y){
+    heading=x<1200?Math.PI/2:0;
+    target.set(x+Math.sin(heading)*4,y,-z+Math.cos(heading)*4);
+    if(hero)hero.root.position.copy(target);
+  }
+  function labelAt(text,x,y,z,click){
+    const label=document.createElement('button');
+    label.textContent=text;
+    label.hidden=true;
+    label.style.cssText='position:absolute;transform:translate(-50%,-50%);min-height:28px;padding:3px 7px;font-size:12px';
+    label.onclick=click;
+    dialog.append(label);
+    labels.push({label,pos:new T.Vector3(x,y,-z)});
+  }
+  async function load(){
+    header.textContent='케테르 · 지형과 건물 불러오는 중…';
+    const [land,town,palace,guard,merchant,beast]=await Promise.all([
+      ...['terrain','town','palace'].map(name=>loadModel('public/keter/'+name+'.glb')),
+      ...['Character_1087338','Character_1087340','Monster_1008523'].map(name=>loadModel('public/quality/actors/'+name+'.glb'))
+    ]);
+    ground=land.scene;
+    scene.add(ground,town.scene,palace.scene);
+    for(const [id,[name,x,z,y]] of Object.entries(places)){
+      person(id==='gate'||id==='keep'?guard:merchant,1.85,x,y,z).root.rotation.y=x<1200?Math.PI/2:0;
+      labelAt(name,x,y+2.5,z,()=>visit(id));
     }
+    person(guard,1.9,1474,112,4502);
+    person(guard,1.9,1631,112,4501);
+    person(guard,1.9,1540,112,4300);
+    person(beast,4.3,1082,156,4505);
+    labelAt('봉인된 바르칸',1082,161,4505,()=>visit('keep'));
+    hero=person(model,1.85,0,0,0);
+    hero.root.position.copy(target);
+    loaded=true;
+    header.textContent='케테르 · 터치 이동 / 드래그 회전';
   }
-  block(stone,0,4,-15,26,8,4);block(0x352938,0,2.6,-12.9,4,5.2,.3);
-  for(const x of [-11,-5,0,5,11]){
-    const height=x===0?15:10;
-    shape(scene,new T.CylinderGeometry(1,1,1,12),stone,x,height/2,-16,2.2,height,2.2);
-    shape(scene,new T.ConeGeometry(1,1,12),roof,x,height+2.6,-16,2.7,5.4,2.7);
-    block(gold,x,height+5.7,-16,.12,2,.12);block(red,x+.85,height+6,-16,1.6,.8,.1);
-    if(x)block(red,x,5.4,-12.8,1.4,4,.12);
-  }
-  function knight(x,z,color,size=1){
-    const group=new T.Group();scene.add(group);group.position.set(x,.1,z);group.scale.setScalar(size);
-    const part=(c,a,b,w,h,depth)=>shape(group,cube,c,a,b,0,w,h,depth);
-    for(const sign of [-1,1]){part(roof,sign*.15,.27,.21,.54,.29);part(gold,sign*.37,1.08,.27,.28,.48)}
-    part(color,0,.84,.6,.74,.45);part(roof,0,1.44,.46,.48,.46);part(gold,0,1.44,.5,.075,.49);part(red,0,1.78,.14,.24,.42);
-    part(color,0,.76,.75,1.24,.08).position.z=-.27;
-    return group;
-  }
-  for(const x of [-3,3])for(const z of [-9,6])knight(x,z,roof);
-  const boss=knight(0,-11,0x512046,2.5);
-  const hero=knight(0,7,0x187d80);hero.rotation.y=Math.PI;
-  const target=hero.position.clone(), labels=[];
-  for(const [id,[name,x,z]] of Object.entries(places)){
-    if(id!=='keep')knight(x,z-1.2,id==='gate'?red:0x486876);
-    const label=document.createElement('button');label.textContent=name;label.style.cssText='position:absolute;transform:translate(-50%,-50%);min-height:28px;padding:3px 7px;font-size:12px';
-    label.onclick=()=>visit(id);dialog.append(label);labels.push({label,pos:new T.Vector3(x,2.3,z-1.2)});
-  }
-  const ray=new T.Raycaster(),floor=new T.Plane(new T.Vector3(0,1,0),-.1);
-  canvas.onpointerdown=e=>{
-    const b=canvas.getBoundingClientRect();ray.setFromCamera({x:2*(e.clientX-b.left)/b.width-1,y:1-2*(e.clientY-b.top)/b.height},camera);
-    if(ray.ray.intersectPlane(floor,target))target.clamp(new T.Vector3(-7,.1,-8),new T.Vector3(7,.1,9));
+  let drag;
+  canvas.onpointerdown=e=>{canvas.setPointerCapture(e.pointerId);drag={x:e.clientX,y:e.clientY,heading}};
+  canvas.onpointermove=e=>{if(drag)heading=drag.heading+(e.clientX-drag.x)*.009};
+  canvas.onpointercancel=()=>{drag=null};
+  canvas.onpointerup=e=>{
+    const start=drag;drag=null;
+    if(!loaded||!start||Math.hypot(e.clientX-start.x,e.clientY-start.y)>6)return;
+    const rect=canvas.getBoundingClientRect();
+    ray.setFromCamera({x:2*(e.clientX-rect.left)/rect.width-1,y:1-2*(e.clientY-rect.top)/rect.height},camera);
+    const hit=ray.intersectObject(scene,true).find(item=>item.object.isMesh && !item.object.isSkinnedMesh);
+    if(hit && hit.point.distanceTo(hero.root.position)<36 && Math.abs(hit.point.y-hero.root.position.y)<4)target.copy(hit.point);
   };
-  let last=0;
   function draw(time){
-    const w=canvas.clientWidth,h=canvas.clientHeight;if(!w||!h)return;
+    const w=canvas.clientWidth,h=canvas.clientHeight;
+    if(!loaded||!w||!h)return;
     if(canvas.width!==w || canvas.height!==h){renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix()}
     const dt=Math.min(.06,(time-last)/1000);last=time;
-    hero.position.lerp(target,Math.min(1,dt*5));boss.rotation.y=Math.sin(time*.001)*.14;
-    camera.position.set(hero.position.x*.55,10,hero.position.z*.6+16);camera.lookAt(0,2,hero.position.z*.55-3);
+    const p=hero.root.position,dist=p.distanceTo(target);
+    if(dist>.05){hero.root.lookAt(target.x,p.y,target.z);p.lerp(target,Math.min(1,dt*6/dist))}
+    else hero.root.rotation.y=heading+Math.PI;
+    hero.motion.play(dist>.05?'run':'idle');
+    for(const actor of actors)actor.motion.update(dt,actor===hero&&dist>.05?6:0);
+    camera.position.set(p.x+Math.sin(heading)*8,p.y+4.1,p.z+Math.cos(heading)*8);
+    camera.lookAt(p.x,p.y+1.45,p.z);
     renderer.render(scene,camera);
-    for(const {label,pos} of labels){const p=pos.clone().project(camera);label.hidden=Math.abs(p.x)>.87 || Math.abs(p.y)>.88;label.style.left=(1+p.x)*w/2+'px';label.style.top=(1-p.y)*h/2+'px'}
+    canvas.dataset.ready='true';
+    for(const {label,pos} of labels){
+      const screen=pos.clone().project(camera);
+      label.hidden=pos.distanceTo(p)>28||Math.abs(screen.x)>.82||Math.abs(screen.y)>.85||Math.abs(screen.z)>1;
+      label.style.left=(1+screen.x)*w/2+'px';label.style.top=(1-screen.y)*h/2+'px';
+    }
   }
-  return {move(x,z){target.set(x,.1,z)},start(){renderer.setAnimationLoop(draw)},stop(){renderer.setAnimationLoop(null)}};
+  let pending;
+  return {move,start(){
+    pending ??=load().catch(error=>{header.textContent='케테르 로딩 실패 · 다시 입장하세요';console.error(error);pending=null});
+    renderer.setAnimationLoop(draw);
+  },stop(){renderer.setAnimationLoop(null)}};
 }

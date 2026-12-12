@@ -744,7 +744,7 @@ function claimChapter() {
   const chapter=chapters[quest.chapter];
   if(!chapter || (quest.phase!=='ready' && !(quest.phase==='available'&&chapter.type==='talk'))) return;
   quest=questState({chapter:quest.chapter+1,phase:'available',contract:quest.contract});
-  if(quest.phase==='complete')setTimeout(()=>say('지도에서 아르덴 왕성으로 이동해 경비대장에게 보고하세요'),2200);
+  if(quest.phase==='complete')setTimeout(()=>say('지도에서 케테르 왕성으로 이동해 경비대장에게 보고하세요'),2200);
   const before=levelFor(xp);
   xp+=Math.round(chapter.xp*battleStats.guildXp);
   if(growth.guild)growth.guild.xp+=16;
@@ -1132,7 +1132,7 @@ export async function enterVillage(selected, model, progress, saved=null) {
     saveProgress(!saved);
     capital(playerId,()=>quest.phase==='complete',rank=>{crownRank=rank},()=>{
       keys.clear();resetStick();setAuto(false);saveProgress();
-    });
+    },model);
     nextSaveAt=performance.now()+5000;
     addEventListener('pagehide',()=>saveProgress());
     document.addEventListener('visibilitychange',()=>{if(document.hidden) saveProgress();});
