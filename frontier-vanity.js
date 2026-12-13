@@ -5,80 +5,44 @@ function piece(group,geometry,color,x=0,y=0,z=0,glow=0){
     emissive:glow?color:0,emissiveIntensity:glow,side:THREE.DoubleSide}));
   mesh.position.set(x,y,z);mesh.castShadow=true;group.add(mesh);return mesh;
 }
-function ball(group,color,x,y,z,sx,sy,sz,glow=0){
-  const o=piece(group,new THREE.IcosahedronGeometry(1,1),color,x,y,z,glow);o.scale.set(sx,sy,sz);return o;
-}
-function mount(id){
-  const palette={'horse-8851':0x925432,'horse-31005':0xfffaf3,'horse-8886':0xf2ebcb,thunder:0x3c465f,'rose-horn':0xff94bf,'azure-horn':0x65c3ff,'prism-horn':0xdec1ff};
-  const root=new THREE.Group(),hide=palette[id]??0xddd6c5,brass=0xcca056;
-  if(String(id).endsWith('-horn')){
-    piece(root,new THREE.ConeGeometry(.085,.66,8),0xffe4a0,0,2,1.14,.45).rotation.x=.46;
-    const colors=[0xff6b99,0xffb755,0xf4ef84,0x74e3cc,0x87adff,0xc892ff];
-    colors.forEach((color,i)=>ball(root,id==='prism-horn'?color:hide,0,1.73-i*.095,.58-i*.05,.115,.145,.15,.3));
+import {loadModel,rig as buildActor} from './village-world.js?v=companions1';
+import {clone} from './vendor/SkeletonUtils.js';
+const mounts={
+ 'horse-8851':['horse',2.16,0xb68868], 'horse-31005':['horse',2.16],
+ 'horse-8886':['white',2.26], 'dusk-runner':['flamingo',1.95],thunder:['inferno',2.45],
+ 'rose-horn':['unicorn',2.14,0xffb5dc], 'azure-horn':['unicorn',2.14,0x93cfff],
+ 'prism-horn':['unicorn',2.14]
+};
+function companion(parent,assets,wing=false){
+ const group=new THREE.Group(),actors=[];
+ parent.add(group);let disposed=false;
+ const ready=Promise.all(assets.map(async ([name,height,tint])=>{
+  const gltf=await loadModel('public/quality/companions/'+name+'.glb');
+  if(disposed)return;
+  if(wing){
+   const root=clone(gltf.scene),mixer=new THREE.AnimationMixer(root);
+   root.scale.setScalar(.79);
+   root.traverse(m=>{if(!m.isMesh)return;m.frustumCulled=false;
+    m.material=m.material.clone();m.material.transparent=true;m.material.depthWrite=false;
+    m.material.side=THREE.DoubleSide;
+    if(name==='aura'){m.material.blending=THREE.AdditiveBlending;m.material.opacity=.52;m.renderOrder=2;}
+   });
+   mixer.clipAction(gltf.animations[0]).play();
+   actors.push({root,mixer,disposeStyle(){root.traverse(m=>{if(m.isMesh)m.material.dispose()})}});group.add(root);
+  }else{
+   const actor=buildActor(gltf,height);
+   if(tint)actor.visual.traverse(m=>{if(m.isMesh)m.material.color?.multiply(new THREE.Color(tint))});
+   actors.push(actor);group.add(actor.root);
   }
-  ball(root,hide,0,.97,0,.46,.43,.88);
-  ball(root,hide,0,1.23,.61,.24,.55,.31).rotation.x=.38;
-  ball(root,hide,0,1.58,.92,.27,.25,.42);
-  ball(root,0x241d30,0,1.46,.69,.25,.49,.12);
-  ball(root,0x2f2033,0,1.32,-.82,.14,.38,.29);
-  ball(root,brass,0,1.31,0,.42,.14,.49);
-  for(const side of [-1,1]){
-    const ear=piece(root,new THREE.ConeGeometry(.1,.28,4),hide,side*.15,1.85,.78);
-    ear.rotation.z=-side*.26;
-    ball(root,0xe2ab60,side*.19,1.65,1.07,.044,.038,.045,.46);
+ })).then(()=>!disposed).catch(e=>{console.warn('Companion load',e);return false});
+ function update(dt,speed){
+  for(const a of actors){
+   if(!a.motion){a.mixer.update(dt);continue;}
+   a.motion.play(speed<.22?'idle':speed<4?'walk':'run');a.motion.update(dt,speed);
   }
-  const legs=[];
-  for(const x of [-.28,.28])for(const z of [-.54,.53]){
-    const joint=new THREE.Group();joint.position.set(x,.82,z);root.add(joint);
-    ball(joint,hide,0,-.32,0,.14,.45,.145);
-    ball(joint,0x201924,0,-.71,.04,.13,.11,.16);
-    legs.push(joint);
-  }
-  // Racehorse tack and mane.
-  for(const side of [-1,1]){
-    ball(root,0x543629,side*.38,1.08,-.16,.075,.27,.35);
-    ball(root,brass,side*.445,1.15,-.18,.04,.065,.065,.18);
-    const rein=piece(root,new THREE.CylinderGeometry(.017,.017,1.08,5),0x593422,side*.21,1.52,.53);
-    rein.rotation.x=Math.PI/2;
-  }
-  for(let i=0;i<8;i++)ball(root,0x8e8274,0,1.27+i*.066,.22+i*.054,.12,.19,.13);
-  root.userData.legs=legs;
-  return root;
-}
-function fox(){
-  const root=new THREE.Group(),fire=0x22213b,cream=0xbfe9ff;
-  ball(root,fire,0,.18,0,.18,.17,.29);
-  ball(root,fire,0,.3,.21,.19,.17,.17);
-  ball(root,cream,0,.26,.34,.113,.08,.11);
-  for(const x of [-.11,.11]){
-    piece(root,new THREE.ConeGeometry(.08,.22,4),fire,x,.49,.18).rotation.z=x<0?.23:-.23;
-    ball(root,0x251c32,x,.34,.34,.025,.027,.025);
-  }
-  root.userData.tails=[];
-  for(let i=-4;i<=4;i++){
-    const tail=new THREE.Group();root.add(tail);tail.position.set(0,.19,-.18);
-    tail.rotation.y=i*.29;
-    ball(tail,fire,0,0,-.27,.078,.084,.3);
-    ball(tail,cream,0,0,-.52,.057,.055,.106,.45);
-    root.userData.tails.push(tail);
-  }
-  return root;
-}
-function wings(){
-  const root=new THREE.Group(),hinges=[];
-  for(const side of [-1,1]){
-    const hinge=new THREE.Group();
-    root.add(hinge);hinges.push(hinge);
-    for(let i=0;i<9;i++){
-      const length=1.28-i*.065;
-      const feather=piece(hinge,new THREE.OctahedronGeometry(1),i%2?0x68beee:0xc7f8ff,
-        side*(.26+.055*i),.53-i*.106,-.07-i*.014,.27);
-      feather.scale.set(.091,length*.56,.058);
-      feather.rotation.z=-side*(.42+i*.205);
-    }
-  }
-  root.userData.hinges=hinges;
-  return root;
+ }
+ function dispose(){disposed=true;group.removeFromParent();for(const a of actors){a.mixer.stopAllAction();a.root.traverse(m=>m.skeleton?.dispose());a.disposeStyle()}actors.length=0;}
+ return Object.assign(group,{ready,advance:update,release:dispose});
 }
 function cape(){
   const root=new THREE.Group();
@@ -102,15 +66,15 @@ function spine(actor){
 export function vanity(actor,wearing,scene,isPreview=false){
   actor.vanity?.dispose();
   const socket=spine(actor);
-  const back=wearing.wings?wings():null,cloth=wearing.costume?cape():null;
+  const back=wearing.wings&&socket?companion(socket,[['ice'],['aura']],true):null,cloth=wearing.costume?cape():null;
   if(back&&socket){back.position.z=-.13;socket.add(back);}
   if(cloth&&socket){cloth.position.set(0,.02,-.12);socket.add(cloth);}
-  const horse=wearing.mount?mount(wearing.mount):null, pet=wearing.pet?fox():null;
+  const horse=wearing.mount?companion(actor.root,[mounts[wearing.mount]||mounts['dusk-runner']]):null, pet=wearing.pet?companion(isPreview?actor.root:scene,[['fox',.76]]):null;
   if(horse){
-    actor.root.add(horse);
+
     horse.visible=isPreview;
   }
-  if(pet)(isPreview?actor.root:scene).add(pet);
+  let placed=false;
   const petTarget=new THREE.Vector3();
   const hip=new THREE.Vector3(), axis=new THREE.Vector3(1,0,0);
   const riderRotation=new THREE.Quaternion();
@@ -134,11 +98,12 @@ export function vanity(actor,wearing,scene,isPreview=false){
   }
   weapon();
   const rig={
+    ready:Promise.all([horse,pet,back].filter(Boolean).map(o=>o.ready)).then(r=>r.every(Boolean)),
     get mountedPreview(){return Boolean(horse&&isPreview);},
     update(dt,time,speed,riding=false){
       if(horse){
         horse.visible=riding||isPreview;
-        horse.userData.legs.forEach((leg,i)=>{leg.rotation.x=Math.sin(time*.009+i*Math.PI/2)*Math.min(.61,speed*.074);});
+        if(horse.visible)horse.advance(dt,isPreview?0:speed);
       }
       if(horse&&(riding||isPreview)){
         const bend=-.66;
@@ -150,20 +115,22 @@ export function vanity(actor,wearing,scene,isPreview=false){
         }
       }
       if(pet){
-        pet.userData.tails.forEach((tail,i)=>{tail.rotation.x=.7-.09*Math.abs(i-4)+.12*Math.sin(time*.004+i*.65)});
-      petTarget.set(.94,.31+Math.sin(time*.005)*.12,-.74);
+        petTarget.set(1.08,0,-1.12);
         if(!isPreview)petTarget.applyQuaternion(actor.root.quaternion).add(actor.root.position);
-        pet.position.lerp(petTarget,1-Math.exp(-10*dt));
-        pet.rotation.y=isPreview?-.45:actor.root.rotation.y;
+        const gap=pet.position.distanceTo(petTarget);
+        if(!placed||gap>12||isPreview){pet.position.copy(petTarget);pet.rotation.y=isPreview?-.45:actor.root.rotation.y;placed=true;pet.advance(dt,0);}
+        else if(gap>.12){
+          const heading=Math.atan2(petTarget.x-pet.position.x,petTarget.z-pet.position.z),diff=heading-pet.rotation.y;
+          pet.rotation.y+=Math.atan2(Math.sin(diff),Math.cos(diff))*(1-Math.exp(-12*dt));
+          const pace=Math.min(16,gap*5);pet.position.lerp(petTarget,Math.min(1,dt*pace/gap));pet.advance(dt,pace);
+        }else pet.advance(dt,0);
       }
-      if(back)back.userData.hinges.forEach((hinge,i)=>{
-        hinge.rotation.y=(i?1:-1)*(.75-Math.min(.61,speed*.1)+Math.sin(time*.008)*.19);
-      });
+      back?.advance(dt,0);
     },
     refreshWeapon(){for(const m of skinColors.keys())skinColors.delete(m);weapon();},
     dispose(){
       for(const [m,[color,intensity]] of skinColors){m.emissive.copy(color);m.emissiveIntensity=intensity;}
-      for(const obj of [back,cloth,horse,pet])dispose(obj);
+      for(const obj of [back,horse,pet])obj?.release();dispose(cloth);
     }
   };
   actor.vanity=rig;

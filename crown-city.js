@@ -1,4 +1,4 @@
-import { rig, loadModel } from './village-world.js?v=academy2';
+import { rig, loadModel } from './village-world.js?v=companions1';
 import * as T from 'three';
 import {backendBase, sessionCredential} from './backend-client.js?v=multi1';
 

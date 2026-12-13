@@ -1,22 +1,22 @@
-import {connectWorld} from './multiplayer.js?v=academy2';
+import {connectWorld} from './multiplayer.js?v=companions1';
 import { toggleHudDialog } from './hud-dialogs.js?v=accounts1';
-import { advancement, attributes, catalogue } from './frontier-progression.js?v=academy2';
-import { progressionPanels } from './progression-panels.js?v=academy2';
-import { vanity } from './frontier-vanity.js?v=academy2';
+import { advancement, attributes, catalogue } from './frontier-progression.js?v=companions1';
+import { progressionPanels } from './progression-panels.js?v=companions1';
+import { vanity } from './frontier-vanity.js?v=companions1';
 import { floatingText, setupChat } from './battleHud.js?v=accounts1';
 import { makePipeline } from './village-render.js?v=accounts1';
-import { combatEffects } from './combatEffects.js?v=academy2';
+import { combatEffects } from './combatEffects.js?v=companions1';
 import { sound } from './soundManager.js?v=hunt2';
-import { description, power, skillState } from './frontier-skills.js?v=academy2';
-import { capital } from './crown-city.js?v=academy2';
+import { description, power, skillState } from './frontier-skills.js?v=companions1';
+import { capital } from './crown-city.js?v=companions1';
 import * as THREE from 'three';
-import { fieldPanel, serviceFor, countWatcher, quote, fieldDrop } from './frontier-field.js?v=academy2';
+import { fieldPanel, serviceFor, countWatcher, quote, fieldDrop } from './frontier-field.js?v=companions1';
 import { QuestTrail, updateNameplates, approach, stride, stepLimit } from './village-navigation.js?v=coast4';
-import { World, START } from './village-world.js?v=academy2';
-import { attachEquipment, loadEquipment, showInventory } from './village-equipment.js?v=academy2';
+import { World, START } from './village-world.js?v=companions1';
+import { attachEquipment, loadEquipment, showInventory } from './village-equipment.js?v=companions1';
 
-import { BASTION, chapters, GUIDE_NAME, questState, rewardItem, SANCTUARY, TITLE } from './frontier-quests.js?v=academy2';
-import { levelFor, writePlayer } from './saveManager.js?v=academy2';
+import { BASTION, chapters, GUIDE_NAME, questState, rewardItem, SANCTUARY, TITLE } from './frontier-quests.js?v=companions1';
+import { levelFor, writePlayer } from './saveManager.js?v=companions1';
 
 const $ = selector => document.querySelector(selector);
 let scene, targetMarker;
@@ -65,7 +65,7 @@ function bindArts(){
 }
 const panelOpen=()=>['belt-settings','inventory','quest-dialog','skill-book','audio-settings','stats-dialog','guild-dialog','shop-dialog','field-dialog'].some(id=>$('#'+id).open);
 const slots = [...document.querySelectorAll('.skill')];
-import {alternative,limit,showArts,trainingSheet} from './academy.js?v=academy2';
+import {alternative,limit,showArts,trainingSheet} from './academy.js?v=companions1';
 const ends = [0, 0, 0, 0];
 const combatAim = new THREE.Vector2();
 const dodgeDirection = new THREE.Vector2();
@@ -637,7 +637,7 @@ function walk(dt,now) {
   if (steering ? p.x!==previousX || p.z!==previousZ :
       moveOnGround(p,x,z,limit)||moveOnGround(p,x,p.z,limit)||moveOnGround(p,p.x,z,limit)) {
     face(player.root,p.x-previousX,p.z-previousZ,dt);
-    player.motion.play(velocity.lengthSq() > 19 ? 'run' : 'walk');
+    player.motion.play(riding?'idle':velocity.lengthSq() > 19 ? 'run' : 'walk');
   }
 }
 

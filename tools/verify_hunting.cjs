@@ -51,11 +51,11 @@ async function browserScenario() {
     choice(name,'길 안내');
   }
   try {
-    const {World,loadModel}=await import('./village-world.js?v=academy2');
-    const {loadEquipment}=await import('./village-equipment.js?v=academy2');
-    const {buildProfile,races,classes}=await import('./village-roster.js?v=academy2');
-    const {enterVillage}=await import('./village-game.js?v=academy2');
-    const {localPlayer}=await import('./saveManager.js?v=academy2');
+    const {World,loadModel}=await import('./village-world.js?v=companions1');
+    const {loadEquipment}=await import('./village-equipment.js?v=companions1');
+    const {buildProfile,races,classes}=await import('./village-roster.js?v=companions1');
+    const {enterVillage}=await import('./village-game.js?v=companions1');
+    const {localPlayer}=await import('./saveManager.js?v=companions1');
     let field;
     const layout=World.prototype.updateActors;
     World.prototype.updateActors=function(...args) {
@@ -95,15 +95,15 @@ async function browserScenario() {
       if(job===2)check(parts.find(p=>p.name==='small-bow').bone===126,'left hand socket');
     }
     const {QuestTrail}=await import('./village-navigation.js?v=coast4');
-    const {destinations}=await import('./frontier-field.js?v=academy2');
+    const {destinations}=await import('./frontier-field.js?v=companions1');
     const {Scene,Vector3}=await import('three');
-    const {vanity}=await import('./frontier-vanity.js?v=academy2');
-    const {combatEffects}=await import('./combatEffects.js?v=academy2');
+    const {vanity}=await import('./frontier-vanity.js?v=companions1');
+    const {combatEffects}=await import('./combatEffects.js?v=companions1');
     const dummy=new Scene(),socket=new Scene(),stage=new Scene();
     const actor={root:dummy,visual:{traverse:fn=>fn({isSkinnedMesh:true,skeleton:{bones:Array(7).fill(socket)}})}};
     const appearance=vanity(actor,{pet:true,wings:true,mount:true},stage,true);
-    appearance.update(.016,200,6,true);
-    check(dummy.children.some(o=>o.userData.tails?.length===9)&&socket.children.length===1&&appearance.mountedPreview,'companion equipment');
+    check(await appearance.ready,'native GLB loading');appearance.update(.016,200,6,true);
+    check(dummy.children.filter(o=>o.children.length).length===2&&socket.children[0].children.length===2&&socket.children.length===1&&appearance.mountedPreview,'companion equipment');
     appearance.dispose();
     const fx=combatEffects(stage,0x4488ff),baseCount=stage.children.length;
     for(const id of [100,200,325,400,514,600])fx.cast(new Vector3(),new Vector3(4,0,2),id,0xffaaee);

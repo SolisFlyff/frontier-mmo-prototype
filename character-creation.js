@@ -1,11 +1,11 @@
 import {accountSession,backendBase,signIn,signOut} from './backend-client.js?v=accounts1';
 import { sound } from './soundManager.js?v=accounts1';
 import * as THREE from 'three';
-import { loadModel, rig } from './village-world.js?v=academy2';
-import { attachEquipment, loadEquipment } from './village-equipment.js?v=academy2';
-import { buildProfile, classes, races, statNames } from './village-roster.js?v=academy2';
+import { loadModel, rig } from './village-world.js?v=companions1';
+import { attachEquipment, loadEquipment } from './village-equipment.js?v=companions1';
+import { buildProfile, classes, races, statNames } from './village-roster.js?v=companions1';
 
-import { levelFor, loadCharacters, localPlayer, selectPlayer } from './saveManager.js?v=academy2';
+import { levelFor, loadCharacters, localPlayer, selectPlayer } from './saveManager.js?v=companions1';
 
 document.addEventListener('pointerdown',()=>{ if(!sound.context || sound.context.state!=='running') void sound.start(); },{passive:true});
 document.addEventListener('click',event=>{
@@ -212,7 +212,7 @@ resume.addEventListener('click',async()=>{
   try {
     const profile=buildProfile(saved.name,races[saved.race],classes[saved.job]);
     const [avatar,game]=await Promise.all([
-      loadModel(profile.race.model),import('./village-game.js?v=academy2'),
+      loadModel(profile.race.model),import('./village-game.js?v=companions1'),
     ]);
     selectPlayer(saved);
     await game.enterVillage(profile,avatar,message=>{notice.textContent=message;},saved);
@@ -267,7 +267,7 @@ form.addEventListener('submit', async event => {
   form.setAttribute('aria-busy', 'true');
   status.textContent = '마을 입장을 준비하는 중';
   try {
-    const { enterVillage } = await import('./village-game.js?v=academy2');
+    const { enterVillage } = await import('./village-game.js?v=companions1');
     await enterVillage(profile, model, message => { status.textContent = message; });
     preview.dispose();
     preview = null;

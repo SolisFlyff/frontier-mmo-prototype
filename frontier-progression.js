@@ -1,4 +1,4 @@
-import {tier} from './academy.js?v=academy2';
+import {tier} from './academy.js?v=companions1';
 export const statKeys=['str','dex','vit','int'];
 export const statLabels={str:'힘 STR',dex:'민첩 DEX',vit:'체력 VIT',int:'지능 INT'};
 export const statInfo={
@@ -12,7 +12,7 @@ export const catalogue=[
   {id:'tide-glow',slot:'weapon',name:'물빛결 무기 외형',icon:'✧',price:115,description:'현재 무기에 청록색 광택을 입힙니다.'},
   // item ID, TPETCHART key (race 0), monster ID, speed percent
   ...[
-    ['dusk-runner','경주마',null,512,31004,50,250],
+    ['dusk-runner','플라밍고',null,512,31004,50,250],
     ['horse-8851','갈색마',8851,256,31001,35,150],
     ['horse-31005','백마',31005,1024,31010,35,150],
     ['horse-8886','백색 준마',8886,3328,31020,75,350],

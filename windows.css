@@ -1,0 +1,25 @@
+/* Scoped to secondary windows. Inventory and field HUD keep their own skin. */
+dialog:is(#field-dialog,#stats-dialog,#guild-dialog,#shop-dialog,#skill-book,#audio-settings,#quest-dialog) {
+  color:#f0e6cf;
+  background:linear-gradient(#160f0a40,#08070696),url('./public/quality/window-hide.webp') center/256px 256px repeat,#221c18;
+  border:3px ridge #bb955d;
+  border-radius:5px;
+  box-shadow:0 0 0 1px #140d06,0 12px 38px #000b,inset 0 0 0 2px #291c11,inset 0 0 0 3px #88683c,inset 0 0 20px #000;
+  scrollbar-color:#a38656 #170f0c;
+}
+dialog:is(#field-dialog,#stats-dialog,#guild-dialog,#shop-dialog,#skill-book,#audio-settings) .inventory-heading {
+  background:linear-gradient(90deg,#1c1007aa,transparent 28% 72%,#1c1007aa),linear-gradient(#665039,#39291c 45%,#25190f 51%,#48321e);
+  border-block:1px solid #bf965b;
+  box-shadow:inset 0 0 0 2px #27190f,0 2px 5px #0008;
+  padding:4px 7px;
+}
+dialog:is(#field-dialog,#stats-dialog,#guild-dialog,#shop-dialog,#skill-book,#audio-settings) .inventory-heading h2,
+#quest-dialog #quest-speaker {
+  color:#ffe5a0; font-family:Batang,'Noto Serif KR',serif; text-shadow:0 2px 2px #000;
+}
+dialog:is(#field-dialog,#stats-dialog,#guild-dialog,#shop-dialog,#skill-book,#audio-settings) .inventory-heading h2::before {
+  content:'◆'; color:#e7b462; font-size:.72em; margin-right:.55em;
+}
+dialog:is(#field-dialog,#stats-dialog,#guild-dialog,#shop-dialog,#skill-book,#audio-settings) .inventory-heading button {
+  color:#ffedc3; background:linear-gradient(#973f31,#511e1b);border:2px ridge #d1a367;border-radius:3px;text-shadow:0 1px #000;
+}

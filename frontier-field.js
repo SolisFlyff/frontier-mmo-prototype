@@ -1,4 +1,4 @@
-import { rewardItem, watcherGoal } from './frontier-quests.js?v=academy2';
+import { rewardItem, watcherGoal } from './frontier-quests.js?v=companions1';
 import { toggleHudDialog } from './hud-dialogs.js?v=accounts1';
 
 export const destinations = [

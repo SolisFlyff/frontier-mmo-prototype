@@ -1,4 +1,4 @@
-import {arts,guilds} from './training-charts.js?v=academy2';
+import {arts,guilds} from './training-charts.js?v=companions1';
 export const tier=count=>guilds.filter(t=>count>=t.need).at(-1)||guilds[0];
 const byId=new Map(arts.map(a=>[a.id,a]));
 const extra=new Map([[106,'상처 내기'],[208,'폭풍 공격'],[317,'무자비한 사격'],[410,'지옥불'],[518,'무자비한 공격'],[606,'모래 폭풍']]);
@@ -11,7 +11,7 @@ export function limit(id,level){
  const a=byId.get(id);
  return a?Math.max(1,Math.min(a.cap,1+Math.floor((level-a.lv)/Math.max(1,a.step)))):1;
 }
-import {tree,grants,families} from './skill-tree.js?v=academy2';
+import {tree,grants,families} from './skill-tree.js?v=companions1';
 export function trainingSheet(job,level,initial,history=[]){
  const ranks={},groups={},learned=[];
  let points=grants.slice(0,level).reduce((n,x)=>n+x,0);
