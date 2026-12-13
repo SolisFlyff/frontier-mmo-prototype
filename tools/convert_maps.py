@@ -10,6 +10,8 @@ from tachyon_glb import AXIS, GAME, OUTPUT, Catalog, Export, Reader
 
 
 def bsp(reader, name, export):
+    # Legacy BSPs store one UV pair instead of two, including light polygons.
+    stride = 8 if name.upper() in ('BSPC_16', 'BSPD_15') else 10
     reader.take(108 * reader.count())  # DWORD ID + 104-byte D3DLIGHT9
     slots, _, _, expected, _ = reader.get("IIBII")
     polygons = defaultdict(list)
@@ -20,7 +22,7 @@ def bsp(reader, name, export):
         pending += bool(front) + bool(back) - 1
         reader.take(16)
         for _ in range(reader.count()):
-            points = reader.array(reader.count(), 10)
+            points = reader.array(reader.count(), stride)
             reader.take(16)
             slot, = reader.get("i")
             if len(points) >= 3:
@@ -37,7 +39,7 @@ def bsp(reader, name, export):
             reader.take(8)
             for _ in range(reader.count()):
                 reader.take(20)
-                reader.take(40 * reader.count())
+                reader.take(4 * stride * reader.count())
     if triangles * 3 != expected:
         raise ValueError(f"BSP triangle count disagrees with header: {triangles * 3} != {expected}")
     primitives = []

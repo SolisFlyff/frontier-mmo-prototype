@@ -34,7 +34,17 @@ async function browserScenario() {
   async function openNpc(name) {
     if(!visitedCity){
       $('#field-map').click();
-      $('#crown-enter').click();
+      $('#open-atlas').click();
+ const filter=$('#atlas select');
+ for(const [kind,count] of Object.entries({maps:100,quests:6261,monsters:3534,items:7706,npc:2623,levels:125})){
+  filter.value=kind;filter.dispatchEvent(new Event('change'));
+  await until(()=>$('#atlas output').textContent.endsWith('/ '+count),'atlas '+kind,12000);
+  check(document.querySelectorAll('#atlas article').length===16,'atlas pagination');
+ }
+ const query=$('#atlas input');query.value='125';query.dispatchEvent(new Event('input'));
+ check($('#atlas article').textContent.includes('125'),'level search');
+ $('#atlas').close();await note('PASS atlas all six categories and search');
+ $('#crown-enter').click();
       await note('walking to portal');
       const monitor=setInterval(()=>note('gate '+$('#quest-distance').textContent+' '+$('#auto-move-status').hidden),7000);
       check($('#crown-city').hidden,'map bypassed portal');
