@@ -294,7 +294,7 @@ export function makeSkills(job){
 }
 export function skillState(input,level){
   const ranks=unlocks.map((unlock,i)=>Number.isInteger(input?.ranks?.[i])&&level>=unlock ?
-    Math.max(1,Math.min(5,input.ranks[i])) : 1);
+    Math.max(1,Math.min(12,input.ranks[i])) : 1);
   let budget=Math.max(0,level-1);
   for(let i=0;i<4;i++){
     const spent=Math.min(budget,ranks[i]-1);
@@ -304,7 +304,7 @@ export function skillState(input,level){
   const order=[];
   for(const id of Array.isArray(input?.order)?input.order:[]) if(unlocks[id]!==undefined&&Number.isInteger(id)&&!order.includes(id))order.push(id);
   for(let i=0;i<4;i++)if(!order.includes(i))order.push(i);
-  return {ranks,order,points:budget};
+  return {ranks,order,history:Array.isArray(input?.history)?input.history.filter(Number.isInteger).slice(0,256):null,points:budget,alt:Number.isInteger(input?.alt)?input.alt:0};
 }
 export function power(skill,rank){
   const extra=rank-1;

@@ -1,22 +1,22 @@
-import {connectWorld} from './multiplayer.js?v=native3';
+import {connectWorld} from './multiplayer.js?v=academy2';
 import { toggleHudDialog } from './hud-dialogs.js?v=accounts1';
-import { advancement, attributes } from './frontier-progression.js?v=native3';
-import { progressionPanels } from './progression-panels.js?v=native3';
-import { vanity } from './frontier-vanity.js?v=native3';
+import { advancement, attributes, catalogue } from './frontier-progression.js?v=academy2';
+import { progressionPanels } from './progression-panels.js?v=academy2';
+import { vanity } from './frontier-vanity.js?v=academy2';
 import { floatingText, setupChat } from './battleHud.js?v=accounts1';
 import { makePipeline } from './village-render.js?v=accounts1';
-import { combatEffects } from './combatEffects.js?v=native3';
+import { combatEffects } from './combatEffects.js?v=academy2';
 import { sound } from './soundManager.js?v=hunt2';
-import { description, power, skillState } from './frontier-skills.js?v=native3';
-import { capital } from './crown-city.js?v=native3';
+import { description, power, skillState } from './frontier-skills.js?v=academy2';
+import { capital } from './crown-city.js?v=academy2';
 import * as THREE from 'three';
-import { fieldPanel, serviceFor, countWatcher, quote, fieldDrop } from './frontier-field.js?v=native3';
+import { fieldPanel, serviceFor, countWatcher, quote, fieldDrop } from './frontier-field.js?v=academy2';
 import { QuestTrail, updateNameplates, approach, stride, stepLimit } from './village-navigation.js?v=coast4';
-import { World, START } from './village-world.js?v=native3';
-import { attachEquipment, loadEquipment, showInventory } from './village-equipment.js?v=native3';
+import { World, START } from './village-world.js?v=academy2';
+import { attachEquipment, loadEquipment, showInventory } from './village-equipment.js?v=academy2';
 
-import { BASTION, chapters, GUIDE_NAME, questState, rewardItem, SANCTUARY, TITLE } from './frontier-quests.js?v=native3';
-import { levelFor, writePlayer } from './saveManager.js?v=native3';
+import { BASTION, chapters, GUIDE_NAME, questState, rewardItem, SANCTUARY, TITLE } from './frontier-quests.js?v=academy2';
+import { levelFor, writePlayer } from './saveManager.js?v=academy2';
 
 const $ = selector => document.querySelector(selector);
 let scene, targetMarker;
@@ -52,9 +52,20 @@ function toggleMount(){
   effects.burst(player.root.position,.9,'dash');
 }
 const unlocked=skill=>levelFor(xp)>=skill.level;
-const currentSkill=id=>power(skills[id],training.ranks[id]);
+const currentSkill=id=>power(skills[id],Math.min(training.ranks[id],limit(skills[id].nativeId,levelFor(xp))));
+let sheet;
+function bindArts(){
+ const base=profile.job.skills;
+ const prior=training.history??base.flatMap((s,i)=>Array(training.ranks[i]-1).fill(s.nativeId));
+ sheet=trainingSheet(profile.job.id,levelFor(xp),base,prior);
+ training.history=sheet.learned;training.points=sheet.points;
+ skills=profile.job.skills.slice();
+ const alt=alternative(training.alt,profile.job.id,levelFor(xp));if(alt&&sheet.ranks[alt.nativeId])skills[0]=alt;
+ training.ranks=skills.map(s=>sheet.ranks[s.nativeId]||1);
+}
 const panelOpen=()=>['belt-settings','inventory','quest-dialog','skill-book','audio-settings','stats-dialog','guild-dialog','shop-dialog','field-dialog'].some(id=>$('#'+id).open);
 const slots = [...document.querySelectorAll('.skill')];
+import {alternative,limit,showArts,trainingSheet} from './academy.js?v=academy2';
 const ends = [0, 0, 0, 0];
 const combatAim = new THREE.Vector2();
 const dodgeDirection = new THREE.Vector2();
@@ -95,7 +106,7 @@ function progressHud() {
 }
 function levelUp(){
   sound.play('level');
-  training=skillState(training,levelFor(xp));
+  training=skillState(training,levelFor(xp));bindArts();
   applyGrowth(advancement(growth,levelFor(xp)));
   updateSkillSlots();
   const banner=$('#level-banner');
@@ -144,7 +155,8 @@ function visitField(goal) {
 }
 function fieldTrade(npc,id,sell=0) {
   if (!atNpc(npc) || !tradeInventory) return '상인에게 가까이 이동하세요.';
-  const offer=quote(npc.id,id,gold,items,profile.job.id,sell);
+  if(!sell&&growth.owned.includes('horse-'+id))return '이미 등록한 탈것입니다.';
+ const offer=quote(npc.id,id,gold,items,profile.job.id,sell);
   if (!offer) return '소지금과 보유 수량을 확인하세요.';
   if (!tradeInventory(id,offer.count,()=>{gold+=offer.gold;})) return '거래할 수 없습니다.';
   progressHud();
@@ -338,17 +350,28 @@ function updateSkillSlots(){
 function renderSkillBook(){
   const list=$('#skill-list'), level=levelFor(xp);
   training=skillState(training,level);
-  $('#skill-points').textContent='남은 스킬 포인트 '+training.points;
+  bindArts();
+ function learnArt(id){
+  if(sheet.check(id).reason)return;
+  training.history.push(id);bindArts();updateSkillSlots();saveProgress();renderSkillBook();
+  const row=$('#art-index details[data-art="'+id+'"]');if(row)row.open=true;
+ }
+ showArts(profile.job.id,level,skills,id=>{
+ if(ends[0]>performance.now()){say('재사용 대기 중에는 교체할 수 없습니다');return;}
+ training.alt=id;training.ranks[0]=1;training=skillState(training,level);bindArts();updateSkillSlots();saveProgress();renderSkillBook();$('#art-tabs button').click();
+ },sheet,learnArt);
+ $('#skill-points').textContent='남은 스킬 포인트 '+training.points;
   list.replaceChildren(...skills.map(base=>{
     const skill=currentSkill(base.id), row=document.createElement('section');
     row.className='skill-entry';
     const header=document.createElement('strong');
-    header.textContent=skill.icon+' '+skill.name+' · '+(unlocked(skill)?'등급 '+skill.rank:'잠김');
+    header.textContent=skill.icon+' '+skill.name+' · '+(unlocked(skill)?'등급 '+skill.rank+' / 현재 한도 '+limit(skill.nativeId,level):'잠김');
     const detail=document.createElement('p');
     detail.textContent=skill.source+' · '+skill.range+'m · 필요 Lv. '+skill.level+' · 마나 '+skill.cost+' · 재사용 '+skill.cooldown+'초 · '+description(skill);
     const improve=document.createElement('button');
-    improve.type='button';improve.textContent='강화';improve.disabled=!unlocked(skill)||!training.points||skill.rank>=5;
-    improve.onclick=()=>{training.ranks[skill.id]++;training=skillState(training,level);updateSkillSlots();renderSkillBook();saveProgress();};
+    improve.type='button';improve.textContent='강화';const next=sheet.check(skill.nativeId);improve.disabled=!!next.reason;
+  improve.textContent=next.reason||('강화 '+next.cost+'점');
+    improve.onclick=()=>learnArt(skill.nativeId);
     const label=document.createElement('label');
     label.textContent=' 슬롯 ';
     const select=document.createElement('select');
@@ -540,7 +563,15 @@ function bindInputs() {
     });
   }
   $('#quest-confirm').addEventListener('click',()=>{const action=talkAction;talkAction=null;action?.();});
-  document.addEventListener('frontier-potion',e=>drink(e.detail));
+  document.addEventListener('frontier-register',({detail:id})=>{
+ const mount=catalogue.find(x=>x.slot==='mount'&&x.itemId===id);
+ if(!mount||!tradeInventory||!Number.isInteger(id))return;
+ if(growth.owned.includes(mount.id)){say('이미 등록한 탈것입니다.');return;}
+ if(tradeInventory(id,-1,()=>{
+  growth.owned.push(mount.id);growth.wearing.mount=mount.id;applyGrowth(growth,true);
+ }))say(mount.name+' 등록 완료 · 탑승 버튼을 누르세요');
+});
+document.addEventListener('frontier-potion',e=>drink(e.detail));
   $('.quest').addEventListener('click', event=>{ if (!event.target.closest('#talk')) startGuide(true); });
   $('#landscape-fullscreen').addEventListener('click', enableLandscape);
   addEventListener('resize', () => {
@@ -581,7 +612,7 @@ function walk(dt,now) {
   else if(routeAim.lengthSq()) input.copy(routeAim).multiplyScalar(6.6);
   else if(combatAim.lengthSq()) input.copy(combatAim).multiplyScalar(6.6);
   // Movement speed is supplied by the mount.
-  if (riding&&now>=dodgeUntil) input.multiplyScalar(1.5);
+  if (riding&&now>=dodgeUntil) input.multiplyScalar(battleStats.mountRate);
   if(castMotion&&now<castMotion.until&&now>=dodgeUntil){
     const fraction=(now-castMotion.start)/(castMotion.until-castMotion.start);
     input.addScaledVector(castDirection,castMotion.push*7*(1-fraction));
@@ -610,7 +641,7 @@ function walk(dt,now) {
   }
 }
 
-const flasks=[910004,910010];
+const choices=[[910004,31015,31016],[910010,31017,8101,8102,8103,8104,8105,8106]];
 let refreshBelt=()=>{},drink=()=>false;
 function bindBelt(){
   const key='frontier.belt.'+playerId;
@@ -619,27 +650,32 @@ function bindBelt(){
   const persist=()=>{try{localStorage.setItem(key,JSON.stringify(state));}catch{}};
   const belt=document.createElement('div'),settings=document.createElement('dialog');
   belt.id='belt';settings.id='belt-settings';settings.className='progress-modal';
-  settings.innerHTML='<h3>물약 자동 사용</h3><p>설정한 비율 이하에서 사용 · HP 우선 · 공용 대기 8초</p>';
+  settings.innerHTML='<h3>물약 자동 사용</h3><p>설정한 비율 이하에서 사용 · HP 우선 · 물약별 공용 대기시간 적용</p>';
   const count=id=>items?.find(i=>i.id===id)?.count||0;
-  const buttons=flasks.map((id,i)=>{
+  const flasks=choices.map((ids,i)=>ids.includes(state.selected?.[i])?state.selected[i]:ids[0]);
+ const buttons=flasks.map((id,i)=>{
     const label=i?'MP':'HP',button=document.createElement('button');
-    button.onclick=()=>drink(id);button.title=label+' 물약 사용';belt.append(button);
+    button.onclick=()=>drink(flasks[i]);button.title=label+' 물약 사용';belt.append(button);
     const row=document.createElement('label'),select=document.createElement('select');
     row.textContent=label+' 물약 ';select.add(new Option('자동 끔','0'));
     for(let n=10;n<=90;n+=10)select.add(new Option(n+'%',n));
     select.value=state.limits[i];select.onchange=()=>{state.limits[i]=+select.value;persist()};
-    row.append(select);settings.append(row);return button;
+    const pick=document.createElement('select');
+ for(const key of choices[i]){const p=rewardItem(key,profile.job.id);pick.add(new Option(p.name+' · '+(p.delay||8)+'초',String(key)))}
+ pick.value=String(id);pick.onchange=()=>{flasks[i]=Number(pick.value);state.selected=flasks;persist()};
+ select.className='threshold';pick.className='flask-type';row.append(pick,select);settings.append(row);return button;
   });
   const gear=document.createElement('button');gear.textContent='설정';gear.onclick=()=>settings.showModal();belt.append(gear);
   const done=document.createElement('button');done.textContent='확인';done.onclick=()=>settings.close();settings.append(done);
   $('#play-screen').append(belt,settings);
   drink=id=>{
-    const i=flasks.indexOf(id),now=Date.now();
+    const i=choices.findIndex(ids=>ids.includes(id)),now=Date.now();
     if(i<0||!hp||respawnAt||now<state.until||!count(id)||!tradeInventory)return false;
     if(i?mp>=profile.maxMp:hp>=profile.maxHp)return false;
     return tradeInventory(id,-1,()=>{
-      if(i)mp=Math.min(profile.maxMp,mp+35);else hp=Math.min(profile.maxHp,hp+45);
-      state.until=now+8000;persist();say(i?'푸른샘 마나약 사용':'새벽이슬 회복약 사용');
+      const p=rewardItem(id,profile.job.id);
+     if(i)mp=Math.min(profile.maxMp,mp+(p.amount||35));else hp=Math.min(profile.maxHp,hp+(p.amount||45));
+      state.until=now+(p.delay||8)*1000;persist();say(p.name+' 사용');
     });
   };
   let due=0;
@@ -650,7 +686,7 @@ function bindBelt(){
       const id=flasks[i],limit=state.limits[i],qty=count(id);
       const text=(i?'MP ':'HP ')+qty+'\n'+(wait>0?wait+'초':limit?limit+'%':'수동');
       if(button.textContent!==text)button.textContent=text;
-      button.disabled=!qty||wait>0;
+      button.disabled=!qty||wait>0;button.title=rewardItem(id,profile.job.id).name;
       if(limit&&qty&&wait<=0&&!panelOpen()&&(i?mp/profile.maxMp:hp/profile.maxHp)*100<=limit)drink(id);
     });
   };
@@ -1153,7 +1189,7 @@ export async function enterVillage(selected, model, progress, saved=null) {
   mp = saved?.mp==null ? profile.maxMp : Math.min(saved.mp,profile.maxMp);
   xp=saved?.xp ?? 0;
   exactXP=experience(xp,saved?.growth?.exactXP).total;
-  training=skillState(saved?.skills,levelFor(xp));
+  training=skillState(saved?.skills,levelFor(xp));bindArts();
   gold=saved?.gold ?? 0;
   playerId=saved?.id ?? globalThis.crypto?.randomUUID?.() ?? Date.now().toString(36)+'-'+Math.random().toString(36).slice(2);
   if (saved?.position) yaw=saved.position.yaw;
@@ -1217,7 +1253,7 @@ export async function enterVillage(selected, model, progress, saved=null) {
       const speed=velocity.length();
       return {x,y,z,yaw:player.root.rotation.y,
         action:networkAction,motion:performance.now()<attackUntil?networkMotion:speed>4.35?'run':speed>.3?'walk':'idle',
-        riding,wearing:growth.wearing,gear:networkEquipment(player.networkGear),guild:growth.guild?.name??''};
+        riding,wearing:growth.wearing.mount?{...growth.wearing,mount:'dusk-runner'}:growth.wearing,gear:networkEquipment(player.networkGear),guild:growth.guild?.name??''};
     }});
     document.addEventListener('frontier-loot',event=>{
       const loot=Array.isArray(event.detail)?event.detail:[event.detail];

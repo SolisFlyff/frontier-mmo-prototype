@@ -46,6 +46,20 @@ export const loot = {
   900001:{name:'노을결 파편',description:'황혼이 스민 광물. 평원의 사냥감이 떨어뜨립니다.',iconUrl:'public/icons/reward.webp'},
   910001:{name:'여명 순찰대 무기 상자',description:'상자를 열면 직업에 맞는 순찰대 무기를 받습니다.',iconUrl:'public/icons/reward.webp',use:'box'},
   910002:{name:'새벽매듭 흉갑',description:'여명의 요새에서 지급하는 가벼운 순찰용 흉갑.',iconUrl:'public/icons/chest-chain.webp',slot:5,gear:true,defense:12},
+  // TITEMCHART wItemID, wUseValue, dwDelay, bStack, fPrice
+  ...Object.fromEntries([
+    [31015,'치유 물약','potion',4000,45,200,40],
+    [31016,'최상급 치유 물약','potion',8000,20,200,80],
+    [31017,'마나 물약','mana',4000,45,200,40],
+    [8101,'소형 마나 물약','mana',600,60,30,50],
+    [8102,'중형 마나 물약','mana',900,60,30,500],
+    [8103,'대형 마나 물약','mana',1200,60,30,2500],
+    [8104,'강력한 마나 물약','mana',2000,75,30,62500],
+    [8105,'소형 마나 영약','mana',600,45,30,500],
+    [8106,'대형 마나 영약','mana',1200,45,30,8000]
+  ].map(([id,name,use,amount,delay,stack,price])=>[id,{name,use,amount,delay,stack,price,iconUrl:'public/icons/potion.webp',description:(use==='mana'?'MP':'HP')+' +'+amount+' · 공용 대기 '+delay+'초 · 최대 '+stack+'개'}])),
+  31005:{name:'백마 소환권',description:'사용 시 백마 등록 · 이동 속도 +35% · 영구',use:'mount',iconUrl:'public/icons/reward.webp'},
+  8851:{name:'갈색마 소환권',description:'사용 시 갈색마 등록 · 이동 속도 +35% · 영구',use:'mount',iconUrl:'public/icons/reward.webp'},
   910010:{name:'푸른샘 마나약',description:'즉시 마나를 35 회복합니다.',iconUrl:'public/icons/potion.webp',use:'mana'},
   910004:{name:'새벽이슬 회복약',description:'즉시 체력을 45 회복합니다.',iconUrl:'public/icons/potion.webp',use:'potion'},
   910005:{name:'성소의 전술 비망록',description:'사용하면 이 캐릭터의 공격 기술 피해가 4 증가합니다.',iconUrl:'public/icons/reward.webp',use:'book'},

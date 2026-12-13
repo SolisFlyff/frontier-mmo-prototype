@@ -1,4 +1,4 @@
-import { rewardItem, watcherGoal } from './frontier-quests.js?v=native3';
+import { rewardItem, watcherGoal } from './frontier-quests.js?v=academy2';
 import { toggleHudDialog } from './hud-dialogs.js?v=accounts1';
 
 export const destinations = [
@@ -26,7 +26,11 @@ const offers = {
   nere:[{id:910004,price:6},{id:910010,price:6},{id:900001,price:-4}],
   sena:[{id:910004,price:6},{id:910010,price:6},{id:910002,price:22},{id:900001,price:-4}],
 };
+offers.sena.push({id:31005,price:500},{id:8851,price:10000000});
+const chartStock=[31015,31016,31017,8101,8102,8103,8104,8105,8106].map(id=>rewardItem(id,0));
+for(const vendor of [offers.sena,offers.nere])for(const {id,price} of chartStock)vendor.push({id,price});
 const resale=new Map([[900001,4],[910004,2],[910010,2],[910002,9],[910008,12]]);
+for(const {id,price} of chartStock)resale.set(id,Math.floor(price/4));
 export function quote(npc, id, purse, items, job, sell=0) {
   if(sell){
     const stack=items?.find(i=>i.id===id),unit=resale.get(id);
@@ -37,6 +41,8 @@ export function quote(npc, id, purse, items, job, sell=0) {
   if (!offer || (offer.job!=null && offer.job!==job) || !Array.isArray(items)) return null;
   const held=items.find(item=>item.id===id);
   if (offer.price<0 && (!held?.count || held.equipped)) return null;
+  const chart=chartStock.find(x=>x.id===id);
+  if(chart)return (held?.count||0)>=chart.stack||offer.price>purse?null:{gold:-offer.price,count:1};
   if (offer.price>purse || (offer.price>0 && id!==910004 && id!==910010 && held?.count)) return null;
   return {gold:-offer.price,count:offer.price<0?-1:1};
 }
@@ -91,7 +97,7 @@ export function fieldPanel({read, go, exchange, contractAction}) {
       function tile(pane,item,detail,label,action,disabled){
         const button=document.createElement('button'),img=document.createElement('img'),caption=document.createElement('span');
         img.src=item.iconUrl||'public/icons/generic.svg';img.alt='';
-        if(item.id===910010)img.style.filter='hue-rotate(215deg)';
+        if(item.use==='mana')img.style.filter='hue-rotate(215deg)';
         caption.textContent=item.name;const sub=document.createElement('small');sub.textContent=detail;caption.append(sub);
         button.append(img,caption);button.disabled=disabled;button.onclick=action;
         button.setAttribute('aria-label',item.name+' '+label);pane.append(button);
@@ -99,7 +105,7 @@ export function fieldPanel({read, go, exchange, contractAction}) {
       for(const offer of offers[npc.id]){
         if(offer.price<0||offer.job!=null&&offer.job!==state.job)continue;
         const item=rewardItem(offer.id,state.job);
-        const stat=item.defense?'방어 +'+item.defense:item.maxAttack?'공격 +'+item.maxAttack:item.use==='mana'?'MP +35':'HP +45';
+        const stat=item.use==='mount'?'영구 탑승 +35%':item.defense?'방어 +'+item.defense:item.maxAttack?'공격 +'+item.maxAttack:item.amount?(item.use==='mana'?'MP +':'HP +')+item.amount+' · '+item.delay+'초':item.use==='mana'?'MP +35':'HP +45';
         tile(shop,item,stat+' · '+offer.price+' G 구매','1개 구매',()=>{
           status.textContent=exchange(npc,item.id);render();
         },!quote(npc.id,item.id,state.gold,state.items,state.job));

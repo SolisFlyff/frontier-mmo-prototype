@@ -1,9 +1,9 @@
 import * as THREE from 'three';
 import {backendBase,sessionCredential} from './backend-client.js?v=accounts1';
-import {loadModel} from './village-world.js?v=native3';
-import {loadEquipment,attachEquipment} from './village-equipment.js?v=native3';
-import {races,classes} from './village-roster.js?v=native3';
-import {vanity} from './frontier-vanity.js?v=native3';
+import {loadModel} from './village-world.js?v=academy2';
+import {loadEquipment,attachEquipment} from './village-equipment.js?v=academy2';
+import {races,classes} from './village-roster.js?v=academy2';
+import {vanity} from './frontier-vanity.js?v=academy2';
 
 export function connectWorld({profile,world,scene,layer,floating,read}){
   const base=backendBase(),credential=base&&sessionCredential();

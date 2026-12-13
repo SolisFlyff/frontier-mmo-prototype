@@ -6,11 +6,11 @@
   <link rel="manifest" href="./manifest.json">
   <link rel="icon" href="data:,">
   <title>Frontier — 황혼 평원</title>
-  <link rel="stylesheet" href="./village.css?v=plains3">
+  <link rel="stylesheet" href="./village.css?v=academy2">
   <script type="importmap">{"imports":{"three":"./vendor/three.module.js"}}</script>
   <script type="module">
     const guest = document.getElementById('guest');
-    import('./character-creation.js?v=native3').then(() => { guest.disabled = false; }).catch(error => {
+    import('./character-creation.js?v=academy2').then(() => { guest.disabled = false; }).catch(error => {
       console.error(error);
       document.getElementById('title-status').textContent = '게임 모듈을 불러오지 못했습니다. 다시 시도해 주세요.';
       guest.disabled = false;
@@ -129,23 +129,24 @@
         <button id="stats-reset" type="button">스탯 초기화</button></section></div>
       </dialog>
       <dialog id="guild-dialog" class="progress-modal" aria-labelledby="guild-heading">
-        <form method="dialog" class="inventory-heading"><h2 id="guild-heading">개척자 길드</h2><button>닫기</button></form>
+        <form method="dialog" class="inventory-heading"><h2 id="guild-heading">길드 관리</h2><button>닫기</button></form>
         <form id="guild-create" class="guild-form">
           <label>길드명 <input id="guild-name" minlength="2" maxlength="16" required></label>
           <label>길드 문장 <select id="guild-emblem"></select></label>
           <button type="submit">길드 창설</button>
         </form>
         <div id="guild-owned" hidden><h3 id="guild-nameplate"></h3><p id="guild-bonus"></p>
-          <h4>길드원 명부</h4><ul id="guild-roster"></ul>
+          <p id="guild-summary"></p><nav class="chart-tabs" id="guild-tabs"><button type="button">명부</button><button type="button">공지</button><button type="button">등급 혜택</button></nav>
+<section id="guild-people"><h4>캐릭터 명부 · 기록용</h4><ul id="guild-roster"></ul>
           <form id="guild-add-member" class="guild-form">
             <label>이름 <input id="guild-member-name" minlength="2" maxlength="16" required></label>
             <label>등급 <select id="guild-member-rank"><option value="member">길드원</option><option value="officer">부길드장</option></select></label>
-            <label>레벨 <input id="guild-member-level" type="number" min="1" max="100" value="1" required></label>
+            <label>레벨 <input id="guild-member-level" type="number" min="1" max="125" value="1" required></label>
             <label>직업 <select id="guild-member-job"></select></label>
             <button type="submit">명부에 추가</button>
           </form>
-          <label>길드 공지<textarea id="guild-notice" rows="3" maxlength="160"></textarea></label>
-          <button id="guild-save-notice" type="button">공지 저장</button></div>
+          </section><section id="guild-board" hidden><label>길드 공지<textarea id="guild-notice" rows="3" maxlength="160"></textarea></label>
+          <button id="guild-save-notice" type="button">공지 저장</button></section><section id="guild-chart" hidden></section></div>
       </dialog>
       <dialog id="shop-dialog" class="progress-modal" aria-labelledby="shop-heading">
         <form method="dialog" class="inventory-heading"><h2 id="shop-heading">새벽빛 외형 상점</h2><button>닫기</button></form>
@@ -155,7 +156,7 @@
       </dialog>
       <dialog id="skill-book" aria-labelledby="skill-book-title">
         <form method="dialog" class="inventory-heading"><h2 id="skill-book-title">전투 기술</h2><button>닫기</button></form>
-        <p id="skill-points"></p>
+        <nav class="chart-tabs" id="art-tabs"><button type="button">전투 슬롯</button><button type="button">직업 기술</button></nav><p id="skill-points"></p><section id="art-index" hidden></section>
         <div id="skill-list"></div>
       </dialog>
       <dialog id="audio-settings" aria-labelledby="audio-title">

@@ -283,3 +283,14 @@
 .trading #field-choices li>strong{position:sticky;top:0;z-index:1;background:#263542;color:#f5d597;padding:6px 10px;font-size:13px}
 .trading #field-choices button{display:flex;align-items:center;gap:8px;text-align:left;white-space:normal;font-size:12px;flex-shrink:0;background:#213039;border-color:#465860;min-height:48px}
 .trading #field-choices img{width:33px;height:33px;object-fit:contain}.trading #field-choices small{color:#e9c782;font-size:11px}
+
+.chart-tabs{display:flex;gap:6px;margin:8px 0;border-bottom:1px solid #9a8155;padding-bottom:6px}
+.chart-tabs button,#art-index button,#guild-roster button{background:#202e40;color:#f1e6cf;border:1px solid #67778a;border-radius:6px;min-height:40px;padding:6px 12px}
+.chart-tabs button[aria-pressed=true]{color:#ffde94;border-color:#d5af62;background:#463928}
+#guild-owned [hidden],#skill-book [hidden]{display:none!important}
+#art-index details,#guild-chart p{background:#101b29;border-left:3px solid #b69057;padding:0 12px;margin:5px 0;color:#f5e0b8}
+#art-index summary,#guild-chart p{cursor:pointer;padding-block:12px;font-size:14px}
+#art-index details[open]{padding-bottom:10px}#art-index p{color:#cae1f1;line-height:1.6}
+#guild-summary{color:#ffde94}#guild-roster{max-height:32dvh;overflow:auto}#guild-dialog,#skill-book{overscroll-behavior:contain;max-height:88dvh;overflow:auto}
+#shop-list{max-height:32dvh;overflow:auto}
+#belt-settings label{display:flex;flex-wrap:wrap;align-items:center;gap:6px}#belt-settings select{max-width:56vw;min-height:38px}

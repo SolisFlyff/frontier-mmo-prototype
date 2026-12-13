@@ -51,11 +51,11 @@ async function browserScenario() {
     choice(name,'길 안내');
   }
   try {
-    const {World,loadModel}=await import('./village-world.js?v=native3');
-    const {loadEquipment}=await import('./village-equipment.js?v=native3');
-    const {buildProfile,races,classes}=await import('./village-roster.js?v=native3');
-    const {enterVillage}=await import('./village-game.js?v=native3');
-    const {localPlayer}=await import('./saveManager.js?v=native3');
+    const {World,loadModel}=await import('./village-world.js?v=academy2');
+    const {loadEquipment}=await import('./village-equipment.js?v=academy2');
+    const {buildProfile,races,classes}=await import('./village-roster.js?v=academy2');
+    const {enterVillage}=await import('./village-game.js?v=academy2');
+    const {localPlayer}=await import('./saveManager.js?v=academy2');
     let field;
     const layout=World.prototype.updateActors;
     World.prototype.updateActors=function(...args) {
@@ -67,7 +67,7 @@ async function browserScenario() {
     const profile=buildProfile('초소궁수',races[0],classes[2]);
     const fixture={id:'field-ui-fixture',name:profile.name,race:0,job:2,xp:0,gold:44,hp:30,mp:1,
       position:{x:3710,y:0,z:-544,yaw:-1.28},quest:{chapter:1,phase:'active',progress:2},
-      items:[{id:9603,count:1,equipped:true},{id:900001,count:2,equipped:false}]};
+      items:[{id:9603,count:1,equipped:true},{id:900001,count:2,equipped:false},{id:31005,count:1,equipped:false}]};
     $('#title-screen').hidden=true;
     $('#play-screen').hidden=false;
     await note(restored?'reloading saved archer':'loading actual game modules');
@@ -83,7 +83,8 @@ async function browserScenario() {
       check(item(910002)?.equipped&&item(910004)?.count>=1,'equipment after reload');
       check(localPlayer().quest.contract.phase==='active'&&localPlayer().quest.phase==='ready','quests after reload');
       check(localPlayer().gold>=6,'gold after reload');
-      await note('RESUMED equipment, gold and both quests');
+      check(localPlayer().growth.guild?.notice==='Field notice' && localPlayer().growth.wearing.mount==='rose-horn','guild and mount persistence');
+ await note('RESUMED equipment, gold and both quests');
       await fetch('/__done',{method:'POST',body:'PASS'});
       return;
     }
@@ -94,10 +95,10 @@ async function browserScenario() {
       if(job===2)check(parts.find(p=>p.name==='small-bow').bone===126,'left hand socket');
     }
     const {QuestTrail}=await import('./village-navigation.js?v=coast4');
-    const {destinations}=await import('./frontier-field.js?v=native3');
+    const {destinations}=await import('./frontier-field.js?v=academy2');
     const {Scene,Vector3}=await import('three');
-    const {vanity}=await import('./frontier-vanity.js?v=native3');
-    const {combatEffects}=await import('./combatEffects.js?v=native3');
+    const {vanity}=await import('./frontier-vanity.js?v=academy2');
+    const {combatEffects}=await import('./combatEffects.js?v=academy2');
     const dummy=new Scene(),socket=new Scene(),stage=new Scene();
     const actor={root:dummy,visual:{traverse:fn=>fn({isSkinnedMesh:true,skeleton:{bones:Array(7).fill(socket)}})}};
     const appearance=vanity(actor,{pet:true,wings:true,mount:true},stage,true);
@@ -151,7 +152,20 @@ async function browserScenario() {
     probe.update(blocked,origin,8000,premature,1,true);
     check(!probe.search && probe.failed,'restarted blocked search');
     probe.stop();
-    const left=$('#joy').getBoundingClientRect(), right=$('#skills').getBoundingClientRect();
+    $('#skills-open').click();$('#art-tabs').children[1].click();
+ check($('#art-index').children.length>=30 && !$('#art-index').hidden,'skill chart');
+ $('#skill-book').close();$('#guild-open').click();$('#guild-name').value='FieldTest';$('#guild-create').requestSubmit();
+ $('#guild-tabs').children[2].click();check($('#guild-chart').children.length===10,'guild tiers');
+ $('#guild-tabs').children[1].click();$('#guild-notice').value='Field notice';$('#guild-save-notice').click();$('#guild-dialog').close();
+ $('#inventory-open').click();$('#inventory-items [data-item="31005"]').click();$('#inventory-action').click();
+ check(!item(31005)&&localPlayer().growth.wearing.mount==='horse-31005','voucher consumption');$('#inventory').close();
+ await note('white horse voucher consumed and equipped');
+ $('#shop-open').click();const horse=Array.from($('#shop-list').children).find(b=>b.textContent.includes('유니콘'));
+ horse.click();$('#shop-buy').click();$('#shop-dialog').close();
+ check(localPlayer().growth.wearing.mount==='rose-horn','mount purchase');
+ $('#mount-toggle').click();check($('#mount-toggle').getAttribute('aria-pressed')==='true','ride');$('#mount-toggle').click();
+ await note('guild, class index, purchase and riding verified');
+ const left=$('#joy').getBoundingClientRect(), right=$('#skills').getBoundingClientRect();
     check(left.width>=60 && right.left>left.right,'landscape control overlap');
     await note('six class loadouts, native bow, distant actors, village-to-field paths and landscape controls verified');
     await until(()=>document.querySelectorAll('.nameplate').length>3,'NPC and monster nameplates');
@@ -170,7 +184,9 @@ async function browserScenario() {
     check(choiceButton('새벽매듭 흉갑 1개 구매').disabled,'duplicate gear purchase');
     $('#field-dialog').close();
     $('#belt button:last-child').click();
-    const limit=$('#belt-settings select');limit.value='90';limit.onchange();
+    const pick=$('#belt-settings .flask-type');check(pick.options.length===3,'health chart selection');
+ pick.value='31015';pick.onchange();check(pick.value==='31015','chart flask');pick.value='910004';pick.onchange();
+ const limit=$('#belt-settings .threshold');limit.value='90';limit.onchange();
     $('#belt-settings').close();
     await until(()=>item(910004)?.count===1,'automatic HP potion',7000);
     limit.value='0';limit.onchange();
@@ -214,7 +230,24 @@ async function verify(){
   const skills=Array.from({length:6},(_,i)=>makeSkills(i)).flat();
   assert.equal(new Set(skills.map(s=>s.nativeId)).size,24);
   assert.ok(skills.every(s=>s.cooldown>0&&s.range>0&&s.cost>=0));
-  console.log('PASS 125 chart boundaries, 24 skills');
+  const ac=await import('../academy.js'),chart=await import('../training-charts.js');
+ assert.equal(chart.arts.length,204);assert.equal(chart.arts.reduce((n,s)=>n+s.ranks.length,0),719);
+ for(const [job,id] of [106,208,317,410,518,606].entries()){
+  const a=chart.arts.find(s=>s.id===id);
+  assert.equal(ac.alternative(id,job,a.lv-1),null);assert.equal(ac.alternative(id,(job+1)%6,125),null);
+  assert.equal(ac.alternative(id,job,a.lv).cooldown,a.cd/1000);
+  const {families,tree}=await import('../skill-tree.js');assert.equal(tree.length,748);
+  const base=makeSkills(job),history=[];
+  for(let pass=0;pass<10;pass++){
+   const sheet=ac.trainingSheet(job,125,base,history);
+   for(const s of chart.arts)if(families[s.id]===families[id]&&!sheet.check(s.id).reason)history.push(s.id);
+  }
+  assert.ok(ac.trainingSheet(job,125,base,history).ranks[id],'unreachable '+id);
+  assert.equal(ac.trainingSheet(job,2,base,[]).points,2);
+  assert.equal(ac.trainingSheet(job,3,base,[]).points,2);
+ }
+ assert.equal(ac.tier(9).capacity,30);assert.equal(ac.tier(10).lv,2);assert.equal(ac.tier(70).capacity,100);
+ console.log('PASS 125 levels, 204 skills, 719 rank rows, 6 alternatives and guild thresholds');
   for(const file of fs.readdirSync(root).filter(f=>f.endsWith('.js'))){
     const result=spawnSync(process.execPath,['--check',path.join(root,file)],{encoding:'utf8'});
     assert.equal(result.status,0,result.stderr);
@@ -240,7 +273,11 @@ async function verify(){
   for(let i=0;i<3;i++)assert.equal(field.countWatcher(c,'watcher'),true);
   assert.equal(c.phase,'ready');assert.equal(field.countWatcher(c,'watcher'),false);
   assert.deepEqual(quests.questState({chapter:3,contract:c}).contract,c);
-  assert.equal(field.quote('nere',910004,5,[],2),null);
+  assert.deepEqual(field.quote('sena',31005,500,[],0),{gold:-500,count:1});
+ assert.equal(field.quote('sena',31005,500,[{id:31005,count:1}],0),null);
+ assert.deepEqual(field.quote('sena',31015,40,[],0),{gold:-40,count:1});
+ assert.equal(field.quote('sena',8101,50,[{id:8101,count:30}],0),null);
+ assert.equal(field.quote('nere',910004,5,[],2),null);
   assert.equal(field.quote('sena',900001,0,[],2),null);
   assert.equal(field.quote('rima',501,200,[],2),null);
   assert.deepEqual(field.quote('rima',501,20,[],0),{gold:-20,count:1});

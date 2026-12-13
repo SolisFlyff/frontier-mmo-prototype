@@ -1,8 +1,8 @@
-import { vanity } from './frontier-vanity.js?v=native3';
+import { vanity } from './frontier-vanity.js?v=academy2';
 import { actorMaterial } from './village-render.js?v=accounts1';
 import * as THREE from 'three';
-import { loadModel, rig } from './village-world.js?v=native3';
-import { rewardItem } from './frontier-quests.js?v=native3';
+import { loadModel, rig } from './village-world.js?v=academy2';
+import { rewardItem } from './frontier-quests.js?v=academy2';
 
 const directory = 'public/quality/equipment/';
 
@@ -264,6 +264,9 @@ export async function showInventory(profile, actor, model, vitals, savedItems, o
     }
     async function toggle(item) {
       if(item?.use){
+      if(item.use==='mount'){
+        document.dispatchEvent(new CustomEvent('frontier-register',{detail:item.id}));return;
+      }
       if(item.use==='potion'||item.use==='mana'){
         document.dispatchEvent(new CustomEvent('frontier-potion',{detail:item.id}));return;
       }

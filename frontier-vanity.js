@@ -8,8 +8,14 @@ function piece(group,geometry,color,x=0,y=0,z=0,glow=0){
 function ball(group,color,x,y,z,sx,sy,sz,glow=0){
   const o=piece(group,new THREE.IcosahedronGeometry(1,1),color,x,y,z,glow);o.scale.set(sx,sy,sz);return o;
 }
-function mount(){
-  const root=new THREE.Group(),hide=0xddd6c5,brass=0xcca056;
+function mount(id){
+  const palette={'horse-8851':0x925432,'horse-31005':0xfffaf3,'horse-8886':0xf2ebcb,thunder:0x3c465f,'rose-horn':0xff94bf,'azure-horn':0x65c3ff,'prism-horn':0xdec1ff};
+  const root=new THREE.Group(),hide=palette[id]??0xddd6c5,brass=0xcca056;
+  if(String(id).endsWith('-horn')){
+    piece(root,new THREE.ConeGeometry(.085,.66,8),0xffe4a0,0,2,1.14,.45).rotation.x=.46;
+    const colors=[0xff6b99,0xffb755,0xf4ef84,0x74e3cc,0x87adff,0xc892ff];
+    colors.forEach((color,i)=>ball(root,id==='prism-horn'?color:hide,0,1.73-i*.095,.58-i*.05,.115,.145,.15,.3));
+  }
   ball(root,hide,0,.97,0,.46,.43,.88);
   ball(root,hide,0,1.23,.61,.24,.55,.31).rotation.x=.38;
   ball(root,hide,0,1.58,.92,.27,.25,.42);
@@ -99,7 +105,7 @@ export function vanity(actor,wearing,scene,isPreview=false){
   const back=wearing.wings?wings():null,cloth=wearing.costume?cape():null;
   if(back&&socket){back.position.z=-.13;socket.add(back);}
   if(cloth&&socket){cloth.position.set(0,.02,-.12);socket.add(cloth);}
-  const horse=wearing.mount?mount():null, pet=wearing.pet?fox():null;
+  const horse=wearing.mount?mount(wearing.mount):null, pet=wearing.pet?fox():null;
   if(horse){
     actor.root.add(horse);
     horse.visible=isPreview;

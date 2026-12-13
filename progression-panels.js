@@ -1,10 +1,11 @@
 import { toggleHudDialog } from './hud-dialogs.js?v=accounts1';
-import { advancement, attributes, catalogue, emblems, statInfo, statKeys, statLabels } from './frontier-progression.js?v=native3';
-import { mountPreview, attachEquipment } from './village-equipment.js?v=native3';
-import { vanity } from './frontier-vanity.js?v=native3';
+import { advancement, attributes, catalogue, emblems, statInfo, statKeys, statLabels } from './frontier-progression.js?v=academy2';
+import { mountPreview, attachEquipment } from './village-equipment.js?v=academy2';
+import { vanity } from './frontier-vanity.js?v=academy2';
 
-import { classes } from './village-roster.js?v=native3';
+import { classes } from './village-roster.js?v=academy2';
 
+import {guildInfo,tier} from './academy.js?v=academy2';
 const $=id=>document.getElementById(id);
 const node=(tag,text)=>{const element=document.createElement(tag);if(text!==undefined)element.textContent=text;return element;};
 const button=(text,action)=>{const element=node('button',text);element.type='button';element.onclick=action;return element;};
@@ -40,18 +41,27 @@ export function progressionPanels({profile,avatar,actor,read,write,level,items,n
     vanity(preview.actor,wearing,null,true);
     preview.animate(()=>{});
   }
-  function renderGuild(){
+  function tabs(id,panes){
+ const buttons=Array.from($(id).children);
+ buttons.forEach((b,i)=>b.onclick=()=>panes.forEach((p,j)=>{
+ $(p).hidden=i!==j;buttons[j].setAttribute('aria-pressed',String(i===j));
+ }));buttons[0].click();
+ }
+ tabs('art-tabs',['skill-list','art-index']);tabs('guild-tabs',['guild-people','guild-board','guild-chart']);
+ function renderGuild(){
     const state=read(),g=state.guild;
     $('guild-create').hidden=Boolean(g);
     $('guild-owned').hidden=!g;
-    if(!g)return;
+    if(!g)return;guildInfo(g);
     const info=attributes(profile,state,items());
     $('guild-nameplate').textContent=g.emblem+' '+g.name+' · 길드 Lv. '+info.guildLevel;
     const founder=node('li',profile.name+' · 길드장 · Lv. '+level()+' · '+profile.job.name+' · 현재 접속');
     $('guild-roster').replaceChildren(founder,...g.members.map(member=>{
       const row=node('li',member.name+' · '+(member.rank==='officer'?'부길드장':'길드원')+' · Lv. '+member.level+
         ' · '+classes[member.job].name+' · 접속 미확인 ');
-      row.append(button('삭제',()=>{
+      row.append(button(member.rank==='officer'?'강등':'승급',()=>{
+ update(copy=>{const m=copy.guild.members.find(x=>x.name===member.name);m.rank=m.rank==='officer'?'member':'officer'});renderGuild();
+ }));row.append(button('삭제',()=>{
         update(copy=>{copy.guild.members=copy.guild.members.filter(entry=>entry.name!==member.name);});
         renderGuild();
       }));
@@ -70,7 +80,8 @@ export function progressionPanels({profile,avatar,actor,read,write,level,items,n
       row.setAttribute('aria-pressed',String(item===selected));
       return row;
     }));
-    $('shop-detail').textContent=selected.description;
+    const race=profile.race.id;
+  $('shop-detail').textContent=selected.slot==='mount'?selected.description.replace('#'+selected.petId,'#'+(selected.petId+race))+' · 모델 #'+(selected.monsterId+(selected.petId<=768?race:0)):selected.description;
     const buy=$('shop-buy'),owned=state.owned.includes(selected.id);
     buy.disabled=!owned&&state.diamonds<selected.price;
     buy.textContent=owned?(state.wearing[selected.slot]===selected.id?'장착 해제':'장착'):'구매 및 장착';
@@ -90,7 +101,9 @@ export function progressionPanels({profile,avatar,actor,read,write,level,items,n
     if(!/^[\p{L}\p{N}_]{2,16}$/u.test(name)||name===profile.name||read().guild.members.some(m=>m.name===name)){
       field.setCustomValidity('사용할 수 없는 이름이거나 이미 명부에 있습니다.');field.reportValidity();return;
     }
-    update(copy=>copy.guild.members.push({name,rank:$('guild-member-rank').value,
+    const count=read().guild.members.length+1;
+ if(count>=tier(count).capacity){notify('길드 정원이 가득 찼습니다');return;}
+ update(copy=>copy.guild.members.push({name,rank:$('guild-member-rank').value,
       level:Number($('guild-member-level').value),job:Number($('guild-member-job').value)}));
     field.value='';
     renderGuild();
