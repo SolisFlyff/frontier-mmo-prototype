@@ -1,3 +1,4 @@
+import {expeditions} from './expeditions.js?v=gates1';
 import {connectWorld} from './multiplayer.js?v=saddle1';
 import { toggleHudDialog } from './hud-dialogs.js?v=accounts1';
 import { advancement, attributes, catalogue } from './frontier-progression.js?v=saddle1';
@@ -11,8 +12,8 @@ import { description, power, skillState } from './frontier-skills.js?v=saddle1';
 import { capital } from './crown-city.js?v=saddle1';
 import * as THREE from 'three';
 import { fieldPanel, serviceFor, countWatcher, quote, fieldDrop } from './frontier-field.js?v=saddle1';
-import { QuestTrail, updateNameplates, approach, stride, stepLimit } from './village-navigation.js?v=coast4';
-import { World, START } from './village-world.js?v=saddle1';
+import { QuestTrail, updateNameplates, approach, stride, stepLimit } from './village-navigation.js?v=gates1';
+import { World, START } from './village-world.js?v=gates1';
 import { attachEquipment, loadEquipment, showInventory } from './village-equipment.js?v=saddle1';
 
 import { BASTION, chapters, GUIDE_NAME, questState, rewardItem, SANCTUARY, TITLE } from './frontier-quests.js?v=saddle1';
@@ -81,7 +82,7 @@ function earn(amount){
   ({legacy:xp,total:exactXP}=award(xp,exactXP,Math.max(0,Math.round(amount))));
   return exactXP-previous;
 }
-let fieldReturn=null;
+let expedition,fieldReturn=null;
 let crownRank=0,enterCity,gateRing,gatePrompt;
 const trainingGate={x:3665.61,z:-536.91};
 const gate={id:'keter-gate',name:'케테르 왕성 포탈',x:3705,z:-542};
@@ -143,6 +144,7 @@ function atNpc(npc) {
   return !respawnAt && !npc?.hostile && npc?.root && distance(npc.root.position,player.root.position)<=6;
 }
 function visitField(goal) {
+    if(expedition?.active&&!goal?.passage&&goal?.species!=='expedition')expedition.leave();
   if (!goal || respawnAt) return;
   if (atNpc(goal) && approach(world,player.root.position,goal.root.position)) {
     trail.stop(); stopAutoMove(); fieldGoal=null;
@@ -555,7 +557,7 @@ function bindInputs() {
     resetStick();
     toggleHudDialog($('#inventory'));
   });
-  $('#field-map').addEventListener('click',()=>{if(inCity()){$('#crown-city .district').click();return;}keys.clear();resetStick();if ($('#field-dialog').open) $('#field-dialog').close();else openField();});
+  $('#field-map').addEventListener('click',()=>{expedition?.leave();if(inCity()){$('#crown-city .district').click();return;}keys.clear();resetStick();if ($('#field-dialog').open) $('#field-dialog').close();else openField();});
   $('#talk').addEventListener('click',talk);
   sound.bind($('#audio-settings'));
   for(const [button,dialog] of [['skills-open','skill-book'],['audio-open','audio-settings']]){
@@ -803,6 +805,7 @@ function guideNpc() {
 }
 
 function startGuide(move=false) {
+    expedition?.leave();
   fieldGoal=null;
   const chapter=chapters[quest.chapter];
   if(!chapter) return;
@@ -893,7 +896,11 @@ function recordObjective(record) {
   const chapter=chapters[quest.chapter];
   if(quest.phase!=='active'||!chapter||chapter.type!=='kill'||record.species!==chapter.target) return false;
   quest.progress=Math.min(chapter.count,quest.progress+1);
-  if(quest.progress===chapter.count){quest.phase='ready';if(questHunt)setAuto(false);startGuide();}
+  if(quest.progress===chapter.count){
+  quest.phase='ready';
+  setAuto(false);combatAim.set(0,0);select(null);
+  startGuide(true);
+ }
   else if(trail.target?.defeated) startGuide();
   refreshQuest();
   return chapter.target==='boar';
@@ -907,7 +914,7 @@ function checkExploration(p) {
   saveProgress();
   const automatic=autoMove;
   stopAutoMove();
-  startGuide(automatic);
+  startGuide(true);
   say(SANCTUARY.name+' 발견');
 }
 
@@ -945,7 +952,12 @@ function damage(record, amount, critical=false) {
       const drops=[{...rewardItem(900001,profile.job.id),count:growth.wearing.pet?2:1}];
       const found=fieldDrop(record.species,items,Math.random());
       if(found) drops.push({...rewardItem(found,profile.job.id),count:1});
-      if(countWatcher(quest.contract,record.species)) chat?.system('정찰 의뢰 · 감시병 '+quest.contract.kills+'/3'+(quest.contract.phase==='ready'?' · 아란에게 보고하세요.':''));
+      if(record.species==='expedition')expedition.kill();
+        const advancedContract=countWatcher(quest.contract,record.species);
+    if(advancedContract && quest.contract.phase==='ready' && quest.phase!=='ready'){
+      const issuer=world.records.find(n=>n.id==='aran');if(issuer)visitField(issuer);
+    }
+    if(advancedContract) chat?.system('정찰 의뢰 · 감시병 '+quest.contract.kills+'/3'+(quest.contract.phase==='ready'?' · 아란에게 보고하세요.':''));
       if(recordObjective(record)) drops.push({...rewardItem(910007,profile.job.id),count:1});
       document.dispatchEvent(new CustomEvent('frontier-loot',{detail:drops}));
       saveProgress();
@@ -1043,7 +1055,8 @@ function updateCamera(dt) {
   camera.lookAt(cameraTarget);
 }
 
-function driveQuest(position,now){
+let steeringTime=0;
+  function driveQuest(position,now){
   if(!autoMove)return;
   if(trail.failed){stopAutoMove();trail.stop();say('경로를 찾지 못했습니다. 다른 목적지를 선택하세요.');return}
   if(!trail.target){stopAutoMove();return}
@@ -1076,7 +1089,7 @@ function frame(now) {
     buff=null;
     hp = profile.maxHp;
     if(riding)toggleMount();
-    world.place(player.root, START.x, START.z);
+    expedition?.leave();world.place(player.root, START.x, START.z);
     playerGround = player.root.position.y;
     velocity.set(0, 0);
     cameraReady = false;
@@ -1086,7 +1099,7 @@ function frame(now) {
     if(autoMove && manualMovement()) stopAutoMove();
     if(!panelOpen() && document.activeElement!==$('#chat-entry')){
       const position=player.root.position;
-      driveQuest(position,now);
+      steeringTime+=dt*1000;driveQuest(position,steeringTime);
       if(autoMove) combatAim.set(0,0);
       else autoHunt(now);
       walk(dt,now);
@@ -1104,7 +1117,7 @@ function frame(now) {
     }
     world.updateActors(player.root.position,target);
     minimap();
-    world.considerField(player.root.position, () => say('필드 일부를 불러오지 못했습니다'));
+    if(!expedition?.active)world.considerField(player.root.position, () => say('필드 일부를 불러오지 못했습니다'));
     layoutTimer = now + 250;
   }
   if(dt>0)enemies(dt,now);
@@ -1143,15 +1156,17 @@ function frame(now) {
   sound.setRegion(boss?'lord':distance(p,START)<45?'bastion':'plains');
   updateCamera(dt);
   checkExploration(p);
-  if(!panelOpen()&&!mobilePortrait()&&!respawnAt){
+
+    if(!panelOpen()&&!mobilePortrait()&&!respawnAt){
     const chapter=chapters[quest.chapter];
-    const radius=fieldGoal===gate?2.7:fieldGoal||routeToGuide?4:chapter?.type==='kill'?5:SANCTUARY.radius;
+    const radius=fieldGoal===gate?2.7:routeToGuide||fieldGoal?.id==='aran'?5.9:fieldGoal?4:chapter?.type==='kill'?5:SANCTUARY.radius;
     trail.update(world,p,now,()=>{
       const automatic=autoMove;
       stopAutoMove();
       if(fieldGoal){
         const goal=fieldGoal;fieldGoal=null;
-        if(goal===gate){enterCity();return}
+        if(goal.passage){expedition.advance(goal);return}
+          if(goal===gate){enterCity();return}
         if(goal.guide || goal.trainer || serviceFor(goal)) visitField(goal);
         else if(goal.hostile && goal.root && !goal.defeated) select(goal);
         else say(goal.name+' 도착');
@@ -1160,14 +1175,15 @@ function frame(now) {
     },radius,autoMove);
   }
   if(inCity()){requestAnimationFrame(frame);return}
-  gatePrompt.hidden=Math.min(distance(p,gate),distance(p,trainingGate))>5;
+  if(!panelOpen())expedition?.tick();
+    gatePrompt.hidden=Math.min(distance(p,gate),distance(p,trainingGate))>5;
   gateRing.material.opacity=.74+.22*Math.sin(now*.004);
   const amplitude=Math.max(0,(shakeUntil-now)/190)*.049;
   shakes.copy(impactAxis).multiplyScalar(Math.sin(now*.12)*amplitude);
   shakes.y=Math.cos(now*.153)*amplitude*.56;
   camera.position.add(shakes);
   updateNameplates(world,camera,$('#nameplates'),quest.phase,quest.contract.phase);
-  multiplayer?.update(elapsed,now,camera);
+  if(!expedition?.active)multiplayer?.update(elapsed,now,camera);
   floating.update(camera,now);
   sun.position.set(p.x - 12, p.y + 22, p.z + 11);
   sun.target.position.copy(p);
@@ -1278,6 +1294,10 @@ export async function enterVillage(selected, model, progress, saved=null) {
   gateRing.position.set(gate.x,world.ground(gate.x,gate.z)+.18,gate.z);
   const arch=new THREE.Mesh(new THREE.TorusGeometry(1.55,.12,12,48),gateRing.material);
   arch.position.copy(gateRing.position);arch.position.y+=1.45;arch.rotation.y=Math.PI/2;scene.add(arch);
+  expedition=expeditions({world,scene,player,travel:visitField,notify:say,canEnter:()=>!respawnAt&&!inCity(),reset(origin){
+    fieldReturn=origin;keys.clear();resetStick();setAuto(false);stopAutoMove();trail.stop();select(null);
+    fieldGoal=null;routeToGuide=false;combatAim.set(0,0);velocity.set(0,0);playerGround=player.root.position.y;cameraReady=false;layoutTimer=0;
+  }});
   const portal=arch.clone();portal.position.set(trainingGate.x,world.ground(trainingGate.x,trainingGate.z)+1.6,trainingGate.z);
   portal.rotation.y=0;scene.add(portal);
   gatePrompt=document.createElement('button');gatePrompt.hidden=true;gatePrompt.textContent='케테르 왕성 · 포탈 입장';

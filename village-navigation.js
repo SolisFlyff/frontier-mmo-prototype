@@ -68,7 +68,7 @@ function clear(world,boxes,a,b){
 export function approach(world,a,b){
   // A vendor may stand inside its own stall. Other walls must not trigger arrival.
   const y=world.ground(b.x,b.z);
-  return clear(world,world.obstacles.filter(box=>!inside(box,b.x,y,b.z,0)&&!inside(box,a.x,a.y,a.z,0)),a,b);
+  return clear(world,world.obstacles.filter(box=>!inside(box,b.x,y,b.z)&&!inside(box,a.x,a.y,a.z)),a,b);
 }
 const trailClearance = .8;
 const markerSpacing = 1.5;
@@ -174,7 +174,7 @@ function* route(world, start, goal, radius, grid) {
   }
   push(first);
   let deadline=performance.now()+2;
-  for(let visited=0;open.length && visited<18000;visited++){
+  for(let visited=0;open.length && visited<(grid>1 && distance(first)<100?2400:18000);visited++){
     if(visited%4===0 && performance.now()>=deadline){yield;deadline=performance.now()+2}
     const {node:current,cost:queued}=pop();
     if(current.closed||current.cost!==queued)continue;
@@ -228,7 +228,7 @@ export class QuestTrail {
   start(target, retry=0) {
     this.search=null;this.failed=false;this.group.visible=false;
     this.retry=retry;
-    this.checkAt=0;
+    this.checkAt=0;this.checkedStart=undefined;
     this.target=target;
     this.due=0;
     this.points=[];
@@ -263,12 +263,12 @@ export class QuestTrail {
     if(driving && this.cursor<this.points.length && now>=this.checkAt){
       this.checkAt=now+450;
       const shifted=Math.hypot(this.destination.x-target.x,this.destination.z-target.z)>3;
-      const unsafe=this.points.slice(this.cursor,this.cursor+4).some(p=>(world.records||[]).some(m=>{
+      const unsafe=this.checkedStart!==this.cursor && this.points.slice(this.cursor,this.cursor+4).some(p=>(world.records||[]).some(m=>{
         if(!m.hostile||m.practice||m.defeated)return false;
         const range=m.boss?11:7;
         return Math.hypot(m.x-p.x,m.z-p.z)<range && Math.hypot(m.x-player.x,m.z-player.z)>range+1 && Math.hypot(p.x-target.x,p.z-target.z)>range+6;
       }));
-      if(shifted || (unsafe && now>=(this.replanAt||0))){this.replanAt=now+3500;this.start(this.target)}
+      if(shifted || (unsafe && now>=(this.replanAt||0))){this.replanAt=now+3500;const cursor=this.cursor;this.start(this.target);this.checkedStart=cursor}
     }
     if(driving && this.cursor<this.points.length){
       if(now>=this.due){

@@ -247,8 +247,8 @@ export class World {
       mesh.material.roughness=.94;
     }
     if (field && this.terrain.length) {
-      for (const tile of this.terrain) this.scene.remove(tile.scene);
-      this.terrain.length = 0;
+      for (const tile of this.terrain) if(!tile.instance)this.scene.remove(tile.scene);
+      this.terrain=this.terrain.filter(t=>t.instance);
     }
     this.terrain.push({ min: min.clone(), max: max.clone(), heights, side, step: (max.x - min.x) / (side - 1), scene: gltf.scene });
     this.scene.add(gltf.scene);
@@ -300,6 +300,7 @@ export class World {
         this.ground(r.x, r.z) !== undefined)
       .sort((a, b) => Math.hypot(a.x - position.x, a.z - position.z) - Math.hypot(b.x - position.x, b.z - position.z));
     const visible = new Set([...near.filter(r => r.hostile).slice(0, 15), ...near.filter(r => !r.hostile).slice(0, 13)]);
+    for(const npc of near)if(npc.guide||npc.id==='aran')visible.add(npc);
     for (const record of this.actors) {
       if (record.defeated && record.root && record.removeAt > performance.now()) visible.add(record);
     }

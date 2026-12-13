@@ -64,16 +64,28 @@ async function browserScenario() {
  $('#crown-city nav button:last-child').click();
       await note('Keter map loaded, six destinations and palace selected');
       $('#back-field').click();check($('#crown-city').hidden,'return portal');
+      $('#field-map').click();
+      await until(()=>!$('#exp-enter').disabled,'expedition list');
+      $('#exp-enter').click();await until(()=>!$('#exp-leave').parentElement.hidden,'instance arrival');
+      $('#exp-leave').click();check($('#exp-leave').parentElement.hidden,'instance return');
+      const pick=$('#exp-enter').previousElementSibling;
+      check(pick.options.length===38,'field and dungeon count');
+      for(let i=15;i<38;i++){
+        $('#field-map').click();pick.selectedIndex=i;$('#exp-enter').click();
+        check(!$('#exp-leave').parentElement.hidden && $('#exp-leave').parentElement.querySelector('select').length,'missing adjacent portal '+i);
+        $('#exp-leave').click();
+      }
+      await note('PASS expedition portal and return, 23 connected fields');
       visitedCity=true;
     }
     $('#field-map').click();
     choice(name,'길 안내');
   }
   try {
-    const {World,loadModel}=await import('./village-world.js?v=saddle1');
+    const {World,loadModel}=await import('./village-world.js?v=gates1');
     const {loadEquipment}=await import('./village-equipment.js?v=saddle1');
     const {buildProfile,races,classes}=await import('./village-roster.js?v=saddle1');
-    const {enterVillage}=await import('./village-game.js?v=saddle1');
+    const {enterVillage}=await import('./village-game.js?v=gates1');
     const {localPlayer}=await import('./saveManager.js?v=saddle1');
     let field;
     const layout=World.prototype.updateActors;
@@ -124,7 +136,7 @@ async function browserScenario() {
     check(await appearance.ready,'native GLB loading');appearance.update(.016,200,6,true);
     check(dummy.children.filter(o=>o.children.length).length===2&&socket.children[0].children.length===2&&socket.children.length===1&&appearance.mountedPreview,'companion equipment');
     appearance.dispose();
- const worldRig=await import('./village-world.js?v=saddle1');
+ const worldRig=await import('./village-world.js?v=gates1');
  for(const [i,mount] of ['horse-8851','horse-8886','dusk-runner','thunder','rose-horn'].entries()){
   const body=worldRig.rig(await worldRig.loadModel('public/quality/actors/Character_'+[1087358,1087409,1087342][i%3]+'.glb'));
   const gear=vanity(body,{mount,wings:true,costume:true},stage);
@@ -248,7 +260,9 @@ async function browserScenario() {
     check(localPlayer().quest.progress===3&&item(900001).count>=1,'wolf drops and kill credit');
     check(localPlayer().growth.exactXP>0,'chart XP was not saved');
     sessionStorage.setItem('chartXp',String(localPlayer().growth.exactXP));
-    await note('wolf killed on auto route and loot saved');
+    await until(()=>$('#quest-dialog').open,'automatic return to guide after last wolf',90000);
+ await note('PASS wolf hunt, automatic NPC return and report dialog');
+ $('#quest-dialog').close();
     sessionStorage.setItem('hunting-test-resume','1');
     location.reload();
   } catch (error) {
@@ -335,6 +349,11 @@ async function verify(){
     try{
       const name=new URL(req.url,'http://localhost').pathname;
       if(name==='/'){res.writeHead(200,{'content-type':'text/html; charset=utf-8','cache-control':'no-store'});res.end(html);return;}
+      // Software-rendered VMs can sample frames while retaining all simulation ticks.
+      if(name==='/village-game.js' && process.argv.includes('--sample-frames')){
+        res.writeHead(200,{'content-type':'text/javascript'});
+        res.end(fs.readFileSync(path.join(root,'village-game.js'),'utf8').replace('composer.render(elapsed);','if(!(globalThis.frameCount++ % 24))composer.render(elapsed);').replace('function frame(now)', 'globalThis.frameCount=0;function frame(now)'));return;
+      }
       if(name==='/backend-config.js'){res.writeHead(200,{'content-type':'text/javascript'});res.end("export const backendOrigin='offline-test';");return;}
       if(name==='/__stage'||name==='/__done'){
         let message='';for await(const chunk of req)message+=chunk;
