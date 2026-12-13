@@ -1,8 +1,8 @@
 import {backendBase,sessionCredential,accountSession} from './backend-client.js?v=accounts1';
-import { advancement } from './frontier-progression.js?v=companions1';
-import { questState } from './frontier-quests.js?v=companions1';
+import { advancement } from './frontier-progression.js?v=saddle1';
+import { questState } from './frontier-quests.js?v=saddle1';
 
-import { skillState } from './frontier-skills.js?v=companions1';
+import { skillState } from './frontier-skills.js?v=saddle1';
 
 const storageKey=()=>{const login=accountSession()?.login;return login?'frontier.player.v1:'+login:'frontier.player.v1';};
 const schema = 1;

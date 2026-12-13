@@ -1,4 +1,4 @@
-import {tier} from './academy.js?v=companions1';
+import {tier} from './academy.js?v=saddle1';
 export const statKeys=['str','dex','vit','int'];
 export const statLabels={str:'힘 STR',dex:'민첩 DEX',vit:'체력 VIT',int:'지능 INT'};
 export const statInfo={

@@ -1,22 +1,22 @@
-import {connectWorld} from './multiplayer.js?v=companions1';
+import {connectWorld} from './multiplayer.js?v=saddle1';
 import { toggleHudDialog } from './hud-dialogs.js?v=accounts1';
-import { advancement, attributes, catalogue } from './frontier-progression.js?v=companions1';
-import { progressionPanels } from './progression-panels.js?v=companions1';
-import { vanity } from './frontier-vanity.js?v=companions1';
+import { advancement, attributes, catalogue } from './frontier-progression.js?v=saddle1';
+import { progressionPanels } from './progression-panels.js?v=saddle1';
+import { vanity } from './frontier-vanity.js?v=saddle1';
 import { floatingText, setupChat } from './battleHud.js?v=accounts1';
 import { makePipeline } from './village-render.js?v=accounts1';
-import { combatEffects } from './combatEffects.js?v=companions1';
+import { combatEffects } from './combatEffects.js?v=saddle1';
 import { sound } from './soundManager.js?v=hunt2';
-import { description, power, skillState } from './frontier-skills.js?v=companions1';
-import { capital } from './crown-city.js?v=companions1';
+import { description, power, skillState } from './frontier-skills.js?v=saddle1';
+import { capital } from './crown-city.js?v=saddle1';
 import * as THREE from 'three';
-import { fieldPanel, serviceFor, countWatcher, quote, fieldDrop } from './frontier-field.js?v=companions1';
+import { fieldPanel, serviceFor, countWatcher, quote, fieldDrop } from './frontier-field.js?v=saddle1';
 import { QuestTrail, updateNameplates, approach, stride, stepLimit } from './village-navigation.js?v=coast4';
-import { World, START } from './village-world.js?v=companions1';
-import { attachEquipment, loadEquipment, showInventory } from './village-equipment.js?v=companions1';
+import { World, START } from './village-world.js?v=saddle1';
+import { attachEquipment, loadEquipment, showInventory } from './village-equipment.js?v=saddle1';
 
-import { BASTION, chapters, GUIDE_NAME, questState, rewardItem, SANCTUARY, TITLE } from './frontier-quests.js?v=companions1';
-import { levelFor, writePlayer } from './saveManager.js?v=companions1';
+import { BASTION, chapters, GUIDE_NAME, questState, rewardItem, SANCTUARY, TITLE } from './frontier-quests.js?v=saddle1';
+import { levelFor, writePlayer } from './saveManager.js?v=saddle1';
 
 const $ = selector => document.querySelector(selector);
 let scene, targetMarker;
@@ -65,7 +65,7 @@ function bindArts(){
 }
 const panelOpen=()=>['belt-settings','inventory','quest-dialog','skill-book','audio-settings','stats-dialog','guild-dialog','shop-dialog','field-dialog'].some(id=>$('#'+id).open);
 const slots = [...document.querySelectorAll('.skill')];
-import {alternative,limit,showArts,trainingSheet} from './academy.js?v=companions1';
+import {alternative,limit,showArts,trainingSheet} from './academy.js?v=saddle1';
 const ends = [0, 0, 0, 0];
 const combatAim = new THREE.Vector2();
 const dodgeDirection = new THREE.Vector2();
@@ -81,14 +81,15 @@ function earn(amount){
   ({legacy:xp,total:exactXP}=award(xp,exactXP,Math.max(0,Math.round(amount))));
   return exactXP-previous;
 }
+let fieldReturn=null;
 let crownRank=0,enterCity,gateRing,gatePrompt;
 const trainingGate={x:3665.61,z:-536.91};
 const gate={id:'keter-gate',name:'케테르 왕성 포탈',x:3705,z:-542};
 const inCity=()=>document.getElementById('crown-city')?.hidden===false;
 let playerId, items, saveEnabled = false, nextSaveAt = 0;
 function saveProgress(replace=false) {
-  if(inCity() || !saveEnabled || !player || !profile) return;
-  const {x,y,z}=player.root.position;
+  if(!saveEnabled || !player || !profile) return;
+  const {x,y,z}=fieldReturn??player.root.position;
   const written=writePlayer({id:playerId,name:profile.name,race:profile.race.id,job:profile.job.id,
     position:{x,y,z,yaw},hp,mp,xp,gold,quest,items,skills:training,growth:{...growth,exactXP}},replace);
   if(!written) $('#save-status').textContent='이 브라우저에 진행 상태를 저장할 수 없습니다.';
@@ -277,6 +278,7 @@ function cast(skill,index,now,quiet=false) {
   if(index>=0&&!unlocked(skill)){if(!quiet)say('레벨 '+skill.level+'에 해금됩니다');return false;}
   if(now<(index<0?basicUntil:ends[index]) || (skill.duration&&buff))return false;
   if(skill.restore&&hp>=profile.maxHp)return false;
+  if(inCity()&&skill.damage){say('왕성 안전지대입니다');return false;}
   const victims=skill.damage?targetsFor(skill):[];
   if(skill.damage&&!victims.length){if(!quiet)say('사거리 안에 공격할 대상이 없습니다');return false;}
   if(mp<skill.cost){if(!quiet)say('마나가 부족합니다');return false;}
@@ -389,6 +391,7 @@ function renderSkillBook(){
   }));
 }
 function basicAttack(now,quiet=false) {
+  if(inCity()){say('왕성 안전지대입니다');return false;}
   if (!skills) return false;
   if (!quiet && (!target?.hostile || target.defeated)) {
     const nearest=nearestMonster(skills[0].range,true);
@@ -525,12 +528,12 @@ function bindInputs() {
   }
   addEventListener('keydown', e => {
     const key = e.key.toLowerCase();
-    if (inCity() || mobilePortrait() || e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement || e.target instanceof HTMLSelectElement) return;
+    if (mobilePortrait() || e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement || e.target instanceof HTMLSelectElement) return;
     const menu={m:'field-map',i:'inventory-open',c:'stats-open',k:'skills-open',g:'guild-open'}[key];
     if(menu&&!e.repeat){e.preventDefault();$('#'+menu).click();return;}
     if(panelOpen())return;
     if (key==='r' && !e.repeat) toggleMount();
-    if (key === 'e' && !e.repeat) interactNearby();
+    if (!inCity() && key === 'e' && !e.repeat) interactNearby();
     if (/^[1-4]$/.test(key) && !e.repeat) useSkill(Number(key) - 1);
     if (!e.repeat && e.code==='KeyF') basicAttack(performance.now());
     if (!e.repeat && e.code==='Space' && e.target===document.body) {e.preventDefault();dodge(performance.now());}
@@ -546,13 +549,13 @@ function bindInputs() {
   slots.forEach((button, i) => button.addEventListener('click', () => useSkill(i)));
   attackButton.addEventListener('click',()=>basicAttack(performance.now()));
   dodgeButton.addEventListener('click',()=>dodge(performance.now()));
-  autoButton.addEventListener('click',()=>{stopAutoMove();setAuto(!auto);});
+  autoButton.addEventListener('click',()=>{if(inCity()){say('왕성 안전지대입니다');return;}stopAutoMove();setAuto(!auto);});
   $('#inventory-open').addEventListener('click', () => {
     keys.clear();
     resetStick();
     toggleHudDialog($('#inventory'));
   });
-  $('#field-map').addEventListener('click',()=>{keys.clear();resetStick();if ($('#field-dialog').open) $('#field-dialog').close();else openField();});
+  $('#field-map').addEventListener('click',()=>{if(inCity()){$('#crown-city .district').click();return;}keys.clear();resetStick();if ($('#field-dialog').open) $('#field-dialog').close();else openField();});
   $('#talk').addEventListener('click',talk);
   sound.bind($('#audio-settings'));
   for(const [button,dialog] of [['skills-open','skill-book'],['audio-open','audio-settings']]){
@@ -1283,7 +1286,23 @@ export async function enterVillage(selected, model, progress, saved=null) {
   enterCity=capital(playerId,()=>quest.phase==='complete',rank=>{crownRank=rank},()=>{
       keys.clear();resetStick();setAuto(false);stopAutoMove();trail.stop();select(null);
     velocity.set(0,0);saveProgress();
-  },player,()=>visitField(gate));
+   fieldReturn=player.root.position.clone();gatePrompt.hidden=true;$('#play-screen').classList.add('capital-active');
+    $('#region-name').textContent='케테르 왕성';
+  },player,()=>visitField(gate),{
+    leave(){fieldReturn=null;minimap();keys.clear();resetStick();velocity.set(0,0);$('#play-screen').classList.remove('capital-active');},
+    tick(now,dt,heading,p){
+      const x=Number(keys.has('d')||keys.has('arrowright'))-Number(keys.has('a')||keys.has('arrowleft'))+stick.x;
+      const z=Number(keys.has('s')||keys.has('arrowdown'))-Number(keys.has('w')||keys.has('arrowup'))+stick.y;
+      const c=Math.cos(heading),s=Math.sin(heading);
+      velocity.set(x*c+z*s,z*c-x*s).clampLength(0,1).multiplyScalar(6*(riding?battleStats.mountRate:1));
+      if(now<dodgeUntil)velocity.copy(dodgeDirection).multiplyScalar(12);
+      if(panelOpen()||mobilePortrait())velocity.set(0,0);
+      if(buff&&now>=buff.until)buff=null;
+      mp=Math.min(profile.maxMp,mp+dt*1.35);hud(now);
+      $('#map-marker').textContent=Math.round(p.x)+' · '+Math.round(-p.z);
+      return {x:velocity.x,z:velocity.y,manual:velocity.lengthSq()>.01,speed:velocity.length(),mounted:riding};
+    }
+  });
     nextSaveAt=performance.now()+5000;
     addEventListener('pagehide',()=>saveProgress());
     document.addEventListener('visibilitychange',()=>{if(document.hidden) saveProgress();});

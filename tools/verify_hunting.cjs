@@ -42,7 +42,16 @@ async function browserScenario() {
       clearInterval(monitor);await note('portal reached');
       check($('#crown-city').tagName==='SECTION' && $('#crown-city canvas') && document.querySelectorAll('#crown-city nav button').length===6,'capital entry');
       await until(()=>$('#crown-city canvas')?.dataset.ready==='true','Keter render',90000);
-      $('#crown-city nav button:last-child').click();
+      for(const element of [$('#joy'),$('#skills .skill'),$('#skills-open')]){
+  const r=element.getBoundingClientRect();
+  check(element.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)),'city hit '+element.id+' '+element.className);
+ }
+ const before=$('#map-marker').textContent;
+ window.dispatchEvent(new KeyboardEvent('keydown',{key:'d'}));
+ try{await until(()=>$('#map-marker').textContent!==before,'city movement',9000)}finally{window.dispatchEvent(new KeyboardEvent('keyup',{key:'d'}))}
+ $('#skills-open').click();check($('#skill-book').open,'city skills');$('#skill-book').close();
+ await note('Keter movement, shared controls, skill book PASS');
+ $('#crown-city nav button:last-child').click();
       await note('Keter map loaded, six destinations and palace selected');
       $('#back-field').click();check($('#crown-city').hidden,'return portal');
       visitedCity=true;
@@ -51,11 +60,11 @@ async function browserScenario() {
     choice(name,'길 안내');
   }
   try {
-    const {World,loadModel}=await import('./village-world.js?v=companions1');
-    const {loadEquipment}=await import('./village-equipment.js?v=companions1');
-    const {buildProfile,races,classes}=await import('./village-roster.js?v=companions1');
-    const {enterVillage}=await import('./village-game.js?v=companions1');
-    const {localPlayer}=await import('./saveManager.js?v=companions1');
+    const {World,loadModel}=await import('./village-world.js?v=saddle1');
+    const {loadEquipment}=await import('./village-equipment.js?v=saddle1');
+    const {buildProfile,races,classes}=await import('./village-roster.js?v=saddle1');
+    const {enterVillage}=await import('./village-game.js?v=saddle1');
+    const {localPlayer}=await import('./saveManager.js?v=saddle1');
     let field;
     const layout=World.prototype.updateActors;
     World.prototype.updateActors=function(...args) {
@@ -95,16 +104,36 @@ async function browserScenario() {
       if(job===2)check(parts.find(p=>p.name==='small-bow').bone===126,'left hand socket');
     }
     const {QuestTrail}=await import('./village-navigation.js?v=coast4');
-    const {destinations}=await import('./frontier-field.js?v=companions1');
+    const {destinations}=await import('./frontier-field.js?v=saddle1');
     const {Scene,Vector3}=await import('three');
-    const {vanity}=await import('./frontier-vanity.js?v=companions1');
-    const {combatEffects}=await import('./combatEffects.js?v=companions1');
+    const {vanity}=await import('./frontier-vanity.js?v=saddle1');
+    const {combatEffects}=await import('./combatEffects.js?v=saddle1');
     const dummy=new Scene(),socket=new Scene(),stage=new Scene();
     const actor={root:dummy,visual:{traverse:fn=>fn({isSkinnedMesh:true,skeleton:{bones:Array(7).fill(socket)}})}};
     const appearance=vanity(actor,{pet:true,wings:true,mount:true},stage,true);
     check(await appearance.ready,'native GLB loading');appearance.update(.016,200,6,true);
     check(dummy.children.filter(o=>o.children.length).length===2&&socket.children[0].children.length===2&&socket.children.length===1&&appearance.mountedPreview,'companion equipment');
     appearance.dispose();
+ const worldRig=await import('./village-world.js?v=saddle1');
+ for(const [i,mount] of ['horse-8851','horse-8886','dusk-runner','thunder','rose-horn'].entries()){
+  const body=worldRig.rig(await worldRig.loadModel('public/quality/actors/Character_'+[1087358,1087409,1087342][i%3]+'.glb'));
+  const gear=vanity(body,{mount,wings:true,costume:true},stage);
+  check(await gear.ready,'load '+mount);
+  const carrier=body.root.children.find(o=>o.seat);
+  check(carrier,'missing saddle '+mount);
+  let joints;body.visual.traverse(obj=>{if(obj.isSkinnedMesh)joints=obj.skeleton.bones});
+  const atRest=joints[22].position.clone(),first=new Vector3();let travel=0;
+  for(let j=0;j<25;j++){
+   body.motion.update(.04);gear.update(.04,j*40,6,true);
+   const seat=carrier.seat.getWorldPosition(new Vector3());
+   check(body.visual.getWorldPosition(new Vector3()).distanceTo(seat)<.001,'seat '+mount);
+   if(!j)first.copy(seat);travel=Math.max(travel,first.distanceTo(seat));
+   check(joints[5].position.z>.15&&joints[22].position.y<-.25,'bent knees '+mount);
+  }
+  check(travel>.001,'moving socket '+mount);
+  gear.update(.04,1200,0,false);check(joints[22].position.distanceTo(atRest)<.05,'dismount '+mount);gear.dispose();
+ }
+ await note('five moving saddles, three character models and dismount PASS');
     const fx=combatEffects(stage,0x4488ff),baseCount=stage.children.length;
     for(const id of [100,200,325,400,514,600])fx.cast(new Vector3(),new Vector3(4,0,2),id,0xffaaee);
     fx.update(.05,new Vector3(),false,40);check(stage.children.length===baseCount+6,'skill visuals');

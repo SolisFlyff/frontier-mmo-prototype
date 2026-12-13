@@ -1,3 +1,4 @@
+import pose from './rider-pose.js';
 import * as THREE from 'three';
 
 function piece(group,geometry,color,x=0,y=0,z=0,glow=0){
@@ -5,7 +6,7 @@ function piece(group,geometry,color,x=0,y=0,z=0,glow=0){
     emissive:glow?color:0,emissiveIntensity:glow,side:THREE.DoubleSide}));
   mesh.position.set(x,y,z);mesh.castShadow=true;group.add(mesh);return mesh;
 }
-import {loadModel,rig as buildActor} from './village-world.js?v=companions1';
+import {loadModel,rig as buildActor} from './village-world.js?v=saddle1';
 import {clone} from './vendor/SkeletonUtils.js';
 const mounts={
  'horse-8851':['horse',2.16,0xb68868], 'horse-31005':['horse',2.16],
@@ -21,7 +22,7 @@ function companion(parent,assets,wing=false){
   if(disposed)return;
   if(wing){
    const root=clone(gltf.scene),mixer=new THREE.AnimationMixer(root);
-   root.scale.setScalar(.79);
+   root.scale.setScalar(.43);
    root.traverse(m=>{if(!m.isMesh)return;m.frustumCulled=false;
     m.material=m.material.clone();m.material.transparent=true;m.material.depthWrite=false;
     m.material.side=THREE.DoubleSide;
@@ -33,6 +34,7 @@ function companion(parent,assets,wing=false){
    const actor=buildActor(gltf,height);
    if(tint)actor.visual.traverse(m=>{if(m.isMesh)m.material.color?.multiply(new THREE.Color(tint))});
    actors.push(actor);group.add(actor.root);
+   actor.visual.traverse(m=>{if(m.isSkinnedMesh&&pose.sockets[name])group.seat=m.skeleton.bones[pose.sockets[name]]});
   }
  })).then(()=>!disposed).catch(e=>{console.warn('Companion load',e);return false});
  function update(dt,speed){
@@ -65,10 +67,15 @@ function spine(actor){
 
 export function vanity(actor,wearing,scene,isPreview=false){
   actor.vanity?.dispose();
-  const socket=spine(actor);
-  const back=wearing.wings&&socket?companion(socket,[['ice'],['aura']],true):null,cloth=wearing.costume?cape():null;
-  if(back&&socket){back.position.z=-.13;socket.add(back);}
-  if(cloth&&socket){cloth.position.set(0,.02,-.12);socket.add(cloth);}
+  const fairy=actor.mixer?._actions?.some(a=>a.getClip().name.includes('NPC01'));
+ const skeletons=new Set();
+ actor.visual.traverse(m=>{if(m.isSkinnedMesh)skeletons.add(m.skeleton.bones)});
+ const bones=[...skeletons][0],chest=bones?.[fairy?67:66];
+ const socket=chest?new THREE.Group():spine(actor);
+ if(chest)chest.parent.add(socket);
+ const back=wearing.wings&&socket?companion(socket,[['ice'],['aura']],true):null,cloth=wearing.costume?cape():null;
+  if(back&&socket){back.position.z=-.015;socket.add(back);}
+  if(cloth&&socket){cloth.scale.setScalar(.78);cloth.position.set(0,.015,-.025);socket.add(cloth);}
   const horse=wearing.mount?companion(actor.root,[mounts[wearing.mount]||mounts['dusk-runner']]):null, pet=wearing.pet?companion(isPreview?actor.root:scene,[['fox',.76]]):null;
   if(horse){
 
@@ -76,15 +83,18 @@ export function vanity(actor,wearing,scene,isPreview=false){
   }
   let placed=false;
   const petTarget=new THREE.Vector3();
-  const hip=new THREE.Vector3(), axis=new THREE.Vector3(1,0,0);
-  const riderRotation=new THREE.Quaternion();
-  const riderLegs=new Set();
-  actor.visual.traverse(part=>{
-    if(part.isSkinnedMesh)for(const joint of part.skeleton.bones){
-      if(joint.position.y>.025&&joint.position.y<.82)riderLegs.add(joint);
-    }
-  });
-  const skinColors=new Map();
+  const seat=new THREE.Vector3(),rest=actor.visual.position?.clone(),saved=[];
+ const frames=fairy?pose.fairy:pose.human;
+ if(horse)for(const list of skeletons)if(list.length===frames.length+1){
+  list.slice(1).forEach((b,i)=>saved.push({b,i,p:b.position.clone(),q:b.quaternion.clone(),s:b.scale.clone()}));
+ }
+ let seated=false;
+ function restore(){
+  if(!seated)return;
+  for(const {b,p,q,s} of saved){b.position.copy(p);b.quaternion.copy(q);b.scale.copy(s)}
+  actor.visual.position.copy(rest);seated=false;
+ }
+ const skinColors=new Map();
   function weapon(){
     if(!wearing.weapon)return;
     for(const model of actor.equipment??[])model.traverse(part=>{
@@ -105,16 +115,22 @@ export function vanity(actor,wearing,scene,isPreview=false){
         horse.visible=riding||isPreview;
         if(horse.visible)horse.advance(dt,isPreview?0:speed);
       }
-      if(horse&&(riding||isPreview)){
-        const bend=-.66;
-        riderRotation.setFromAxisAngle(axis,bend);
-        for(const joint of riderLegs){
-          hip.set(joint.position.x,.87,joint.position.z*.14);
-          joint.position.sub(hip).applyQuaternion(riderRotation).add(hip);
-          joint.quaternion.premultiply(riderRotation);
-        }
-      }
-      if(pet){
+      if(horse?.visible&&horse.seat&&saved.length){
+    horse.seat.getWorldPosition(seat);actor.root.worldToLocal(seat);
+    actor.visual.position.copy(seat);
+    for(const {b,i,p,q,s} of saved){
+     if(!seated){p.copy(b.position);q.copy(b.quaternion);s.copy(b.scale)}
+     const frame=frames[i];b.position.fromArray(frame);b.quaternion.fromArray(frame,3);b.scale.fromArray(frame,7);
+    }
+    seated=true;
+   }else restore();
+   if(chest){
+    socket.position.copy(chest.position).lerp(bones[29].position,.55);
+    socket.position.z-=fairy?.085:.105;
+    const a=bones[28].position,b=bones[fairy?64:63].position;
+    socket.rotation.y=Math.atan2(b.z-a.z,a.x-b.x);
+   }
+   if(pet){
         petTarget.set(1.08,0,-1.12);
         if(!isPreview)petTarget.applyQuaternion(actor.root.quaternion).add(actor.root.position);
         const gap=pet.position.distanceTo(petTarget);
@@ -130,7 +146,7 @@ export function vanity(actor,wearing,scene,isPreview=false){
     refreshWeapon(){for(const m of skinColors.keys())skinColors.delete(m);weapon();},
     dispose(){
       for(const [m,[color,intensity]] of skinColors){m.emissive.copy(color);m.emissiveIntensity=intensity;}
-      for(const obj of [back,horse,pet])obj?.release();dispose(cloth);
+      for(const obj of [back,horse,pet])obj?.release();dispose(cloth);restore();if(chest)socket.removeFromParent();
     }
   };
   actor.vanity=rig;
